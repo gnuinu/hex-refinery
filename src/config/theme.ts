@@ -1,8 +1,11 @@
 /**
  * 디자인 방향: 정련소(refinery).
- * 천장에 매달린 원광 덩어리를 쏘아 맞혀 합치면 더 조밀한 합금이 된다.
- * 등급은 색이 아니라 '온도'로 읽히게 한다 — 높을수록 차가운 쇳빛에서
- * 달아오른 백열로 옮겨가므로, 색상 자체가 진행도 정보를 담는다.
+ * 천장에 매달린 원광 덩어리를 쏘아 맞혀 같은 색끼리 붙이면 녹아 사라진다.
+ *
+ * 타일에는 글자가 없다. 색 자체가 유일한 정보이므로 팔레트는 두 가지를 지킨다.
+ *   1) 색상환을 6등분해 인접 색끼리도 색상각이 최소 50° 떨어지게 둔다.
+ *   2) 명도를 색마다 어긋나게 잡는다 — 색각 이상에서 색상이 뭉개져도
+ *      밝기 차이로 구분할 수 있어야 한다.
  */
 
 export const COLORS = {
@@ -13,26 +16,35 @@ export const COLORS = {
   deathLine: '#F2545B',
   text: '#E4EFF1',
   textDim: '#7A929B',
-  aim: '#7FE8D2',
+  aim: '#9FF3E2',
 } as const;
 
-export interface TierStyle {
-  fill: string;
-  ring: string;
-  ink: string;
-  glow: number;
+export interface OrbStyle {
+  /** 구체 중심의 하이라이트 쪽 색. */
+  light: string;
+  /** 기본 색. */
+  base: string;
+  /** 가장자리로 갈수록 어두워지는 끝 색. */
+  deep: string;
+  /** 테두리 림라이트. */
+  rim: string;
+  /** 스크린리더 · 접근성용 이름. */
+  name: string;
 }
 
-/** 냉철 → 백열. 6단계. */
-export const TIERS: TierStyle[] = [
-  { fill: '#000000', ring: '#000000', ink: '#000000', glow: 0 }, // 0: 미사용
-  { fill: '#48606B', ring: '#61808E', ink: '#CFE0E5', glow: 0 },
-  { fill: '#2F8C8F', ring: '#4FBFC0', ink: '#04211F', glow: 0 },
-  { fill: '#B08A1E', ring: '#E4BC46', ink: '#231A02', glow: 0.25 },
-  { fill: '#D2652A', ring: '#F59B57', ink: '#2A1103', glow: 0.5 },
-  { fill: '#E8434C', ring: '#FF8A8F', ink: '#2A0407', glow: 0.75 },
-  { fill: '#FBE7C4', ring: '#FFFFFF', ink: '#3A2A06', glow: 1 },
+/**
+ * 색 인덱스는 1부터 시작한다(0은 미사용).
+ * 길이는 `COLOR_COUNT + 1`이어야 한다.
+ */
+export const ORBS: OrbStyle[] = [
+  { light: '#000000', base: '#000000', deep: '#000000', rim: '#000000', name: '' },
+  { light: '#FF9BB0', base: '#FF4D74', deep: '#A81840', rim: '#FF89A3', name: '장미' },
+  { light: '#FFC978', base: '#FF9520', deep: '#A85400', rim: '#FFBE68', name: '호박' },
+  { light: '#C6F08E', base: '#7FD13B', deep: '#3D7A1C', rim: '#A8E572', name: '라임' },
+  { light: '#8DF0E5', base: '#16CFC0', deep: '#0A776E', rim: '#6BE5D9', name: '청록' },
+  { light: '#9BC7FF', base: '#3E93FF', deep: '#15499C', rim: '#86BAFF', name: '하늘' },
+  { light: '#D3AAFF', base: '#A55CFF', deep: '#5E239F', rim: '#C097FF', name: '보라' },
 ];
 
-export const tierStyle = (tier: number): TierStyle =>
-  TIERS[Math.max(1, Math.min(TIERS.length - 1, tier))];
+export const orbStyle = (color: number): OrbStyle =>
+  ORBS[Math.max(1, Math.min(ORBS.length - 1, color))];

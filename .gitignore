@@ -6,3 +6,4 @@ dev-dist/
 *.out
 .DS_Store
 .vite/
+tsconfig.tsbuildinfo
