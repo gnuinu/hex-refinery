@@ -9,10 +9,13 @@ export interface Point {
   y: number;
 }
 
-/** 렌더링 시 id를 유지해야 이동/소멸 애니메이션이 끊기지 않는다. */
+/**
+ * 렌더링 시 id를 유지해야 이동/소멸 애니메이션이 끊기지 않는다.
+ * color는 1..COLOR_COUNT 범위의 팔레트 인덱스이고, 타일의 정체성 그 자체다.
+ */
 export interface Tile extends Cell {
   id: number;
-  tier: number;
+  color: number;
 }
 
 export type Status = 'playing' | 'over';
@@ -22,9 +25,9 @@ export interface GameState {
   /** row 0이 오프셋 행인지 여부. 천장이 내려올 때마다 뒤집힌다. */
   rowParity: 0 | 1;
   nextId: number;
-  /** 장전된 탄약 등급. */
+  /** 장전된 탄약 색. */
   current: number;
-  /** 다음 탄약 등급(프리뷰). */
+  /** 다음 탄약 색(프리뷰). */
   next: number;
   shotsFired: number;
   score: number;
@@ -39,16 +42,15 @@ export interface GameState {
  * UI는 이 배열을 순서대로 재생하기만 하면 된다.
  */
 export type Phase =
-  | { kind: 'travel'; path: Point[]; tier: number }
+  | { kind: 'travel'; path: Point[]; color: number }
   | { kind: 'attach'; tile: Tile }
   | {
       kind: 'clear';
       /** 소멸한 타일 id */
       removed: number[];
-      /** 승급해 생긴 타일. 최고 등급 소멸이면 null */
-      promoted: Tile | null;
-      tier: number;
-      chain: number;
+      color: number;
+      /** 소멸한 개수. 클수록 점수 가산이 붙는다. */
+      count: number;
       gained: number;
     }
   | { kind: 'drop'; ids: number[]; gained: number }

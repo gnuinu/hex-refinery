@@ -1,18 +1,17 @@
 import {
   DEATH_ROW,
   INITIAL_ROWS,
-  RECOVER_DROPPED_AMMO,
-  MAX_TIER,
   MIN_MATCH,
   SHOTS_PER_DESCENT,
 } from '../config/balance';
 import { buildOccupancy, maxRow } from './board';
 import { findFloating } from './floating';
+import { cellCenter } from './hex';
 import { findGroup } from './match';
 import { makeRow, pickAmmo } from './spawn';
 import { clearScore, dropScore } from './score';
 import { traceShot } from './trajectory';
-import type { Cell, GameState, Phase, ShotResult, Tile } from './types';
+import type { GameState, Phase, ShotResult, Tile } from './types';
 
 export function createGame(seed: number, best = 0): GameState {
   let rng = seed | 0;
@@ -64,55 +63,50 @@ function descend(state: GameState): { state: GameState; phase: Phase } {
 /**
  * 한 발을 쏜다. 순수 함수 — 새 state와 재생용 Phase 로그를 돌려준다.
  * angle: 라디안. 0 = 오른쪽, π/2 = 정면 위.
+ *
+ * 규칙은 하나다. 붙인 자리에서 같은 색이 MIN_MATCH개 이상 이어지면 전부 사라지고,
+ * 그 결과 천장과 끊긴 덩어리는 통째로 떨어진다. 승급도 연쇄도 없다.
  */
 export function applyShot(state: GameState, angle: number): ShotResult {
   if (state.status === 'over') return { state, phases: [] };
 
   const phases: Phase[] = [];
   let tiles = state.tiles;
-  let parity = state.rowParity;
+  const parity = state.rowParity;
   let nextId = state.nextId;
   let score = state.score;
-  /** 이번 턴에 떨어진 타일 중 최고 등급. 다음 탄약으로 회수된다. */
-  let recovered = 0;
 
   const trace = traceShot(tiles, parity, angle);
-  phases.push({ kind: 'travel', path: trace.path, tier: state.current });
 
   if (trace.cell === null) {
+    phases.push({ kind: 'travel', path: trace.path, color: state.current });
     phases.push({ kind: 'miss' });
   } else {
+    const impact = trace.cell;
+
+    // 탄이 멈추는 지점을 부착 셀의 중심으로 맞춘다.
+    // 이게 없으면 마지막 프레임에서 탄이 사라지고 타일이 옆 칸에 나타나 튄다.
+    const landing = cellCenter(impact, parity);
+    phases.push({ kind: 'travel', path: [...trace.path, landing], color: state.current });
+
     // 1) 부착
-    let impact: Cell = trace.cell;
-    const attached: Tile = { id: nextId++, tier: state.current, r: impact.r, c: impact.c };
+    const attached: Tile = { id: nextId++, color: state.current, r: impact.r, c: impact.c };
     tiles = [...tiles, attached];
     phases.push({ kind: 'attach', tile: attached });
 
-    // 2) 매치 → 승급 → 연쇄
-    let chain = 0;
-    for (;;) {
-      const occ = buildOccupancy(tiles);
-      const group = findGroup(occ, impact, parity);
-      if (group.length < MIN_MATCH) break;
-
-      const tier = group[0].tier;
+    // 2) 같은 색 덩어리 소멸
+    const group = findGroup(buildOccupancy(tiles), impact, parity);
+    if (group.length >= MIN_MATCH) {
       const removedIds = new Set(group.map((t) => t.id));
       tiles = tiles.filter((t) => !removedIds.has(t.id));
 
-      let promoted: Tile | null = null;
-      if (tier < MAX_TIER) {
-        promoted = { id: nextId++, tier: tier + 1, r: impact.r, c: impact.c };
-        tiles = [...tiles, promoted];
-      }
-
-      const gained = clearScore(tier, group.length, chain);
+      const gained = clearScore(group.length);
       score += gained;
       phases.push({
         kind: 'clear',
         removed: [...removedIds],
-        promoted,
-        tier,
-        chain,
+        color: attached.color,
+        count: group.length,
         gained,
       });
 
@@ -121,21 +115,15 @@ export function applyShot(state: GameState, angle: number): ShotResult {
       if (floating.length > 0) {
         const ids = new Set(floating.map((t) => t.id));
         tiles = tiles.filter((t) => !ids.has(t.id));
-        for (const f of floating) if (f.tier > recovered) recovered = f.tier;
         const dropped = dropScore(floating);
         score += dropped;
         phases.push({ kind: 'drop', ids: [...ids], gained: dropped });
       }
-
-      if (!promoted || !tiles.some((t) => t.id === promoted!.id)) break;
-      impact = { r: promoted.r, c: promoted.c };
-      chain++;
     }
   }
 
-  // 4) 탄약 교대 (회수 훅 우선)
+  // 4) 탄약 교대
   const [picked, rng] = pickAmmo(tiles, state.rngState);
-  const newNext = RECOVER_DROPPED_AMMO && recovered > 0 ? recovered : picked;
   let out: GameState = {
     ...state,
     tiles,
@@ -144,7 +132,7 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     score,
     best: Math.max(state.best, score),
     current: state.next,
-    next: newNext,
+    next: picked,
     shotsFired: state.shotsFired + 1,
     rngState: rng,
   };
@@ -154,7 +142,6 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     const d = descend(out);
     out = d.state;
     phases.push(d.phase);
-    parity = out.rowParity;
   }
 
   // 6) 게임 오버
