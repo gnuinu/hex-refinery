@@ -1,6 +1,10 @@
 import type { GameState } from '../domain/types';
 
-const KEY_SESSION = 'refinery.session.v1';
+/**
+ * 타일이 등급(tier)에서 색(color)으로 바뀌면서 저장 형식이 달라졌다.
+ * 옛 세션을 읽으면 색 없는 타일이 그려지므로 키를 올려 무시한다.
+ */
+const KEY_SESSION = 'refinery.session.v2';
 const KEY_BEST = 'refinery.best.v1';
 
 export function loadBest(): number {
@@ -24,7 +28,10 @@ export function loadSession(): GameState | null {
     const raw = localStorage.getItem(KEY_SESSION);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameState;
-    return parsed.status === 'playing' ? parsed : null;
+    if (parsed.status !== 'playing') return null;
+    if (!Array.isArray(parsed.tiles)) return null;
+    if (parsed.tiles.some((t) => typeof t?.color !== 'number')) return null;
+    return parsed;
   } catch {
     return null;
   }

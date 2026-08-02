@@ -24,5 +24,6 @@ export function emptyNeighbors(occ: Occupancy, cell: Cell, parity: 0 | 1): Cell[
 export const maxRow = (tiles: Tile[]): number =>
   tiles.reduce((m, t) => (t.r > m ? t.r : m), -1);
 
-export const maxTier = (tiles: Tile[]): number =>
-  tiles.reduce((m, t) => (t.tier > m ? t.tier : m), 0);
+/** 보드에 남아 있는 색의 가짓수. 적을수록 정리가 잘 된 판이다. */
+export const colorsPresent = (tiles: Tile[]): number =>
+  new Set(tiles.map((t) => t.color)).size;

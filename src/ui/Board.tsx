@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AIM_BOUNCES,
   BOARD_W,
@@ -10,26 +10,150 @@ import {
   SHOTS_PER_DESCENT,
   TILE_R,
 } from '../config/balance';
-import { COLORS, tierStyle } from '../config/theme';
+import { COLORS, ORBS, orbStyle } from '../config/theme';
 import { cellCenter } from '../domain/hex';
 import { aimGuide } from '../domain/trajectory';
+import type { Tile } from '../domain/types';
 import type { View } from '../state/useGame';
 
 const BOARD_H = CANNON.y + 46;
 const DEATH_Y = DEATH_ROW * ROW_H + TILE_R;
 
+/** 구체 반지름. 타일 반지름보다 살짝 작아야 사이에 틈이 생겨 개수가 읽힌다. */
+const ORB_R = TILE_R - 1.6;
+
+/** 방향키를 누르고 있을 때의 회전 속도(rad/ms). */
+const KEY_TURN_SPEED = 0.0016;
+
 interface Props {
   view: View;
-  busy: boolean;
   onShoot: (angle: number) => void;
+  flightRef: React.Ref<SVGGElement>;
 }
 
-export function Board({ view, busy, onShoot }: Props) {
+/**
+ * 구체 하나. 원 세 장으로 만든다 —
+ * 몸통(구면 그라디언트) · 광택 · 림라이트.
+ * 필터(blur, drop-shadow)는 쓰지 않는다. 타일이 90개까지 늘어나므로
+ * 프레임마다 필터를 다시 계산하면 그게 곧 끊김이 된다.
+ */
+function Orb({ color, r }: { color: number; r: number }) {
+  const s = orbStyle(color);
+  return (
+    <>
+      <circle r={r} fill={`url(#orb-${color})`} />
+      <circle r={r} fill="url(#orb-gloss)" />
+      <circle r={r} fill="none" stroke={s.rim} strokeWidth={1.3} strokeOpacity={0.55} />
+    </>
+  );
+}
+
+/** 그라디언트 정의. 색마다 한 번씩만 만들고 모든 타일이 참조한다. */
+const Defs = memo(function Defs() {
+  return (
+    <defs>
+      {ORBS.map((o, i) =>
+        i === 0 ? null : (
+          <radialGradient key={i} id={`orb-${i}`} cx="34%" cy="28%" r="76%">
+            <stop offset="0%" stopColor={o.light} />
+            <stop offset="52%" stopColor={o.base} />
+            <stop offset="100%" stopColor={o.deep} />
+          </radialGradient>
+        ),
+      )}
+
+      {/* 위쪽에서 들어오는 빛. 모든 색이 공유한다. */}
+      <radialGradient id="orb-gloss" cx="33%" cy="22%" r="45%">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.5} />
+        <stop offset="55%" stopColor="#FFFFFF" stopOpacity={0.07} />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+      </radialGradient>
+
+      <linearGradient id="barrel" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor="#1B2E36" />
+        <stop offset="45%" stopColor="#3D5B66" />
+        <stop offset="100%" stopColor="#1B2E36" />
+      </linearGradient>
+
+      <radialGradient id="socket" cx="50%" cy="34%" r="70%">
+        <stop offset="0%" stopColor="#1D323B" />
+        <stop offset="100%" stopColor="#0B1418" />
+      </radialGradient>
+
+      {/*
+        보드 바탕은 CSS가 아니라 SVG 안에 둔다.
+        SVG는 뷰포트 비율이 맞지 않으면 그림을 가운데 정렬하고 남는 자리를 비우는데,
+        배경을 CSS로 깔면 그 빈 자리까지 칠해져 위아래로 죽은 띠가 생긴다.
+      */}
+      <linearGradient id="board-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#16272F" />
+        <stop offset="72%" stopColor={COLORS.bg} />
+        <stop offset="100%" stopColor={COLORS.bg} />
+      </linearGradient>
+
+      <radialGradient id="board-glow" cx="50%" cy="0%" r="68%">
+        <stop offset="0%" stopColor={COLORS.railLive} stopOpacity={0.1} />
+        <stop offset="100%" stopColor={COLORS.railLive} stopOpacity={0} />
+      </radialGradient>
+    </defs>
+  );
+});
+
+interface LayerProps {
+  tiles: Tile[];
+  parity: 0 | 1;
+  clearing: ReadonlySet<number>;
+  dropping: ReadonlySet<number>;
+  fresh: ReadonlySet<number>;
+}
+
+/**
+ * 타일 레이어. 조준 각도가 바뀔 때마다 90개를 다시 그리면 조준이 뻑뻑해지므로
+ * 보드가 실제로 변할 때만 다시 그리도록 떼어 둔다.
+ */
+const TileLayer = memo(function TileLayer({
+  tiles,
+  parity,
+  clearing,
+  dropping,
+  fresh,
+}: LayerProps) {
+  return (
+    <g>
+      {tiles.map((t) => {
+        const p = cellCenter(t, parity);
+        const state = clearing.has(t.id)
+          ? 'clearing'
+          : dropping.has(t.id)
+            ? 'dropping'
+            : fresh.has(t.id)
+              ? 'fresh'
+              : '';
+        // 낙하가 일제히 수직으로 떨어지면 판박이로 보인다. id로 좌우 흔들림을 준다.
+        const drift = ((t.id * 37) % 23) - 11;
+        return (
+          <g key={t.id} className="slot" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
+            <g
+              className={`orb ${state}`}
+              style={
+                { '--drift': `${drift}px`, '--spin': `${drift * 3}deg` } as React.CSSProperties
+              }
+            >
+              <Orb color={t.color} r={ORB_R} />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+export function Board({ view, onShoot, flightRef }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [angle, setAngle] = useState(Math.PI / 2);
   const [aiming, setAiming] = useState(false);
 
-  const locked = busy || view.status === 'over';
+  const over = view.status === 'over';
 
   const toAngle = useCallback((clientX: number, clientY: number) => {
     const el = svgRef.current;
@@ -41,32 +165,108 @@ export function Board({ view, busy, onShoot }: Props) {
     return Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a));
   }, []);
 
+  /**
+   * 포인터 이벤트는 화면 주사율보다 촘촘히 들어온다(120Hz 이상도 흔하다).
+   * 들어오는 족족 setState를 하면 한 프레임에 궤적 추적을 여러 번 돌리게 되므로
+   * 프레임당 한 번으로 모아 준다.
+   */
+  const pendingAngle = useRef<number | null>(null);
+  const rafId = useRef(0);
+
+  useEffect(
+    () => () => {
+      if (rafId.current) cancelAnimationFrame(rafId.current);
+    },
+    [],
+  );
+
+  const queueAngle = useCallback((a: number) => {
+    pendingAngle.current = a;
+    if (rafId.current) return;
+    rafId.current = requestAnimationFrame(() => {
+      rafId.current = 0;
+      if (pendingAngle.current !== null) setAngle(pendingAngle.current);
+    });
+  }, []);
+
   const guide = useMemo(
     () => aimGuide(view.tiles, view.parity, angle, AIM_BOUNCES),
     [view.tiles, view.parity, angle],
   );
 
-  const handleMove = (e: React.PointerEvent) => {
-    if (locked) return;
-    setAngle(toAngle(e.clientX, e.clientY));
-  };
+  // 키보드 조준. 눌린 동안 매 프레임 조금씩 돌려야 마우스와 같은 감각이 된다.
+  const angleRef = useRef(angle);
+  angleRef.current = angle;
+  const shootRef = useRef(onShoot);
+  shootRef.current = onShoot;
+  const overRef = useRef(over);
+  overRef.current = over;
+
+  useEffect(() => {
+    const held = new Set<string>();
+    let raf = 0;
+    let last = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(50, now - last);
+      last = now;
+      const dir = (held.has('ArrowLeft') ? 1 : 0) - (held.has('ArrowRight') ? 1 : 0);
+      if (dir !== 0) {
+        setAngle((a) =>
+          Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a + dir * KEY_TURN_SPEED * dt)),
+        );
+      }
+      raf = held.size > 0 ? requestAnimationFrame(tick) : 0;
+    };
+
+    const onDown = (e: KeyboardEvent) => {
+      if (overRef.current) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (held.has(e.key)) return;
+        held.add(e.key);
+        if (!raf) {
+          last = performance.now();
+          raf = requestAnimationFrame(tick);
+        }
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        shootRef.current(angleRef.current);
+      }
+    };
+
+    const onUp = (e: KeyboardEvent) => held.delete(e.key);
+
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   const handleDown = (e: React.PointerEvent) => {
-    if (locked) return;
+    if (over) return;
     svgRef.current?.setPointerCapture?.(e.pointerId);
     setAiming(true);
-    setAngle(toAngle(e.clientX, e.clientY));
+    queueAngle(toAngle(e.clientX, e.clientY));
+  };
+
+  const handleMove = (e: React.PointerEvent) => {
+    if (over) return;
+    queueAngle(toAngle(e.clientX, e.clientY));
   };
 
   const handleUp = (e: React.PointerEvent) => {
-    if (locked) return;
+    if (over) return;
     setAiming(false);
     onShoot(toAngle(e.clientX, e.clientY));
   };
 
   const gaugeRatio = (view.shotsFired % SHOTS_PER_DESCENT) / SHOTS_PER_DESCENT;
-  const cur = tierStyle(view.current);
-  const nxt = tierStyle(view.next);
+  const landing = guide.cell ? cellCenter(guide.cell, view.parity) : null;
+  const flyingColor = view.flying ?? view.current;
 
   return (
     <svg
@@ -80,6 +280,21 @@ export function Board({ view, busy, onShoot }: Props) {
       role="application"
       aria-label="정련 보드"
     >
+      <Defs />
+
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-bg)" />
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-glow)" />
+      <rect
+        x={0.5}
+        y={0.5}
+        width={BOARD_W - 1}
+        height={BOARD_H - 1}
+        rx={10}
+        fill="none"
+        stroke={COLORS.railLive}
+        strokeOpacity={0.07}
+      />
+
       {/* 하강 게이지 — 천장이 얼마나 곧 내려올지 */}
       <rect x={0} y={0} width={BOARD_W} height={4} fill={COLORS.rail} />
       <rect
@@ -88,7 +303,7 @@ export function Board({ view, busy, onShoot }: Props) {
         width={BOARD_W * gaugeRatio}
         height={4}
         fill={COLORS.railLive}
-        style={{ transition: 'width 200ms linear' }}
+        className="gauge"
       />
 
       {/* 사망선 */}
@@ -103,114 +318,68 @@ export function Board({ view, busy, onShoot }: Props) {
         opacity={0.7}
       />
 
-      {/* 조준 보조선 */}
-      {!locked && (
-        <polyline
-          className={aiming ? 'aim aim-live' : 'aim'}
-          points={guide.path.map((p) => `${p.x},${p.y}`).join(' ')}
-          fill="none"
-          stroke={COLORS.aim}
-          strokeWidth={2}
-          strokeDasharray="3 9"
-          strokeLinecap="round"
-        />
+      {/* 조준 보조선과 착지 예상 지점 */}
+      {!over && (
+        <g className={aiming ? 'aim aim-live' : 'aim'}>
+          <polyline
+            className="aim-line"
+            points={guide.path.map((p) => `${p.x},${p.y}`).join(' ')}
+            fill="none"
+            stroke={COLORS.aim}
+            strokeWidth={2}
+            strokeDasharray="2 10"
+            strokeLinecap="round"
+          />
+          {landing && (
+            <circle
+              className="aim-mark"
+              cx={landing.x}
+              cy={landing.y}
+              r={ORB_R - 2}
+              fill="none"
+              stroke={orbStyle(view.current).rim}
+              strokeWidth={1.6}
+              strokeDasharray="4 4"
+            />
+          )}
+        </g>
       )}
 
-      {/* 타일 */}
-      {view.tiles.map((t) => {
-        const p = cellCenter(t, view.parity);
-        const s = tierStyle(t.tier);
-        const state = view.clearing.has(t.id)
-          ? 'clearing'
-          : view.dropping.has(t.id)
-            ? 'dropping'
-            : view.fresh.has(t.id)
-              ? 'fresh'
-              : '';
-        return (
-          <g key={t.id} style={{ transform: `translate(${p.x}px, ${p.y}px)` }} className="slot">
-            <g className={`tile ${state}`}>
-              {s.glow > 0 && (
-                <circle r={TILE_R + 4} fill={s.ring} opacity={0.16 * s.glow} />
-              )}
-              <circle r={TILE_R - 2} fill={s.fill} stroke={s.ring} strokeWidth={2} />
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill={s.ink}
-                fontSize={16}
-                fontWeight={700}
-                className="num"
-              >
-                {t.tier}
-              </text>
-            </g>
-          </g>
-        );
-      })}
+      <TileLayer
+        tiles={view.tiles}
+        parity={view.parity}
+        clearing={view.clearing}
+        dropping={view.dropping}
+        fresh={view.fresh}
+      />
 
       {/* 발사구 */}
       <g style={{ transform: `translate(${CANNON.x}px, ${CANNON.y}px)` }}>
         <g className="barrel" style={{ transform: `rotate(${90 - (angle * 180) / Math.PI}deg)` }}>
-          <rect x={-5} y={-30} width={10} height={30} rx={3} fill={COLORS.rail} />
+          <rect x={-4.5} y={-34} width={9} height={30} rx={4.5} fill="url(#barrel)" />
         </g>
-        <circle r={16} fill={COLORS.panel} stroke={COLORS.rail} strokeWidth={2} />
-        {!view.flying && view.status === 'playing' && (
-          <g className="tile fresh">
-            <circle r={TILE_R - 4} fill={cur.fill} stroke={cur.ring} strokeWidth={2} />
-            <text
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill={cur.ink}
-              fontSize={15}
-              fontWeight={700}
-              className="num"
-            >
-              {view.current}
-            </text>
-          </g>
-        )}
+        <circle r={17} fill="url(#socket)" stroke={COLORS.rail} strokeWidth={2} />
+        {!view.flying && !over && <Orb color={view.current} r={TILE_R - 4.5} />}
       </g>
 
       {/* 다음 탄 프리뷰 */}
-      <g style={{ transform: `translate(${CANNON.x - 62}px, ${CANNON.y}px)` }} opacity={0.85}>
-        <circle r={12} fill={nxt.fill} stroke={nxt.ring} strokeWidth={1.5} />
-        <text
-          textAnchor="middle"
-          dominantBaseline="central"
-          fill={nxt.ink}
-          fontSize={11}
-          fontWeight={700}
-          className="num"
-        >
-          {view.next}
-        </text>
-        <text y={26} textAnchor="middle" fill={COLORS.textDim} fontSize={9} className="num">
+      <g style={{ transform: `translate(${CANNON.x - 64}px, ${CANNON.y}px)` }}>
+        <circle r={15} fill="url(#socket)" stroke={COLORS.rail} strokeWidth={1.5} />
+        <g opacity={0.9}>
+          <Orb color={view.next} r={11} />
+        </g>
+        <text y={28} textAnchor="middle" fill={COLORS.textDim} fontSize={9} className="cap">
           NEXT
         </text>
       </g>
 
-      {/* 비행 중인 탄 */}
-      {view.flying && (
-        <g style={{ transform: `translate(${view.flying.p.x}px, ${view.flying.p.y}px)` }}>
-          <circle
-            r={TILE_R - 3}
-            fill={tierStyle(view.flying.tier).fill}
-            stroke={tierStyle(view.flying.tier).ring}
-            strokeWidth={2}
-          />
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={tierStyle(view.flying.tier).ink}
-            fontSize={15}
-            fontWeight={700}
-            className="num"
-          >
-            {view.flying.tier}
-          </text>
-        </g>
-      )}
+      {/*
+        비행 중인 탄. 항상 마운트해 두고 좌표만 바깥에서 직접 쓴다.
+        발사할 때마다 붙였다 떼면 첫 프레임이 비어 탄이 깜빡인다.
+      */}
+      <g ref={flightRef} className={view.flying !== null ? 'flight on' : 'flight'}>
+        <Orb color={flyingColor} r={TILE_R - 2.5} />
+      </g>
     </svg>
   );
 }
