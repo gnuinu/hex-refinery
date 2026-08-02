@@ -1,0 +1,262 @@
+:root {
+  --bg: #0c1519;
+  --panel: #132229;
+  --rail: #294049;
+  --live: #7fe8d2;
+  --text: #e4eff1;
+  --dim: #7a929b;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic',
+    'Segoe UI', system-ui, sans-serif;
+  --font-num: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+.app {
+  height: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 2px 4px;
+}
+.hud-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hud-right {
+  margin-left: auto;
+  align-items: flex-end;
+}
+.hud-label {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+}
+.hud-value {
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.hud-value.dim {
+  font-size: 15px;
+  color: var(--dim);
+}
+
+/* ---------- 보드 ---------- */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.board {
+  height: 100%;
+  max-height: 100%;
+  width: auto;
+  display: block;
+  background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 72%);
+  border-radius: 10px;
+  touch-action: none;
+}
+
+.barrel {
+  transform-origin: 0 0;
+}
+
+.slot {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+
+.aim {
+  opacity: 0.35;
+  transition: opacity 140ms;
+}
+.aim-live {
+  opacity: 0.85;
+}
+
+/* ---------- 타일 상태 ---------- */
+.tile {
+  /* SVG의 transform-box 기본값은 view-box라, 이걸 지정하지 않으면
+     scale의 기준점이 뷰포트 중앙이 되어 타일이 엉뚱하게 날아간다. */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tile.fresh {
+  animation: pop-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tile.clearing {
+  animation: flare 250ms ease-out forwards;
+}
+
+.tile.dropping {
+  animation: fall 340ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.4);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes flare {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+    filter: brightness(2.2);
+  }
+  100% {
+    transform: scale(0);
+    filter: brightness(2.6);
+  }
+}
+
+@keyframes fall {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220px);
+    opacity: 0;
+  }
+}
+
+/* ---------- 배너 / 오버레이 ---------- */
+.banner {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-num);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--live);
+  text-shadow: 0 0 14px rgba(127, 232, 210, 0.5);
+  pointer-events: none;
+  animation: rise 500ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(12, 21, 25, 0.88);
+  border-radius: 10px;
+  backdrop-filter: blur(3px);
+}
+.over-label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--dim);
+}
+.over-score {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+}
+.over-best {
+  margin: 0 0 14px;
+  font-family: var(--font-num);
+  font-size: 13px;
+  color: var(--dim);
+}
+.restart {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  color: #04211f;
+  background: var(--live);
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 30px;
+  cursor: pointer;
+}
+.restart:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .tile,
+  .banner {
+    animation: none !important;
+    transition: none !important;
+  }
+}

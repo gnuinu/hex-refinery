@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-single/
+dev-dist/
+*.local
+*.out
+.DS_Store
+.vite/
