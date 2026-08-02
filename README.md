@@ -13,6 +13,16 @@
 
 ## 실행
 
+Node 22 LTS 기준이다 (`.nvmrc` 참고). nvm을 쓴다면:
+
+```bash
+nvm install   # .nvmrc의 22를 읽는다
+nvm use
+```
+
+24 이상도 동작한다. 20.19~20.x는 vite는 통과하지만 `engines`에서 빼 뒀고,
+23.x는 vitest가 지원하지 않으니 쓰지 않는다.
+
 ```bash
 npm install
 npm run dev      # 개발 서버
