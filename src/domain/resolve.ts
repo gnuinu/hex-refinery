@@ -7,9 +7,10 @@ import {
 import { buildOccupancy, maxRow } from './board';
 import { findFloating } from './floating';
 import { cellCenter } from './hex';
+import { blastTargets } from './items';
 import { findGroup } from './match';
 import { makeRow, pickAmmo } from './spawn';
-import { clearScore, dropScore } from './score';
+import { clearScore, comboMultiplier, dropScore, itemScore } from './score';
 import { traceShot } from './trajectory';
 import type { GameState, Phase, ShotResult, Tile } from './types';
 
@@ -35,6 +36,7 @@ export function createGame(seed: number, best = 0): GameState {
     current,
     next,
     shotsFired: 0,
+    combo: 0,
     score: 0,
     best,
     status: 'playing',
@@ -64,8 +66,9 @@ function descend(state: GameState): { state: GameState; phase: Phase } {
  * 한 발을 쏜다. 순수 함수 — 새 state와 재생용 Phase 로그를 돌려준다.
  * angle: 라디안. 0 = 오른쪽, π/2 = 정면 위.
  *
- * 규칙은 하나다. 붙인 자리에서 같은 색이 MIN_MATCH개 이상 이어지면 전부 사라지고,
- * 그 결과 천장과 끊긴 덩어리는 통째로 떨어진다. 승급도 연쇄도 없다.
+ * 붙인 자리에서 같은 색이 MIN_MATCH개 이상 이어지면 전부 사라진다.
+ * 그중 아이템을 지닌 타일이 있으면 차례로 터지고, 그 폭발이 또 다른 아이템을
+ * 건드리면 계속 이어진다. 마지막으로 천장과 끊긴 덩어리가 통째로 떨어진다.
  */
 export function applyShot(state: GameState, angle: number): ShotResult {
   if (state.status === 'over') return { state, phases: [] };
@@ -75,6 +78,9 @@ export function applyShot(state: GameState, angle: number): ShotResult {
   const parity = state.rowParity;
   let nextId = state.nextId;
   let score = state.score;
+  /** 이번 발로 하나라도 지웠는가. 못 지우면 콤보가 끊긴다. */
+  let cleared = false;
+  let combo = state.combo;
 
   const trace = traceShot(tiles, parity, angle);
 
@@ -97,10 +103,14 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     // 2) 같은 색 덩어리 소멸
     const group = findGroup(buildOccupancy(tiles), impact, parity);
     if (group.length >= MIN_MATCH) {
+      cleared = true;
+      combo = state.combo + 1;
+      const mult = comboMultiplier(combo);
+
       const removedIds = new Set(group.map((t) => t.id));
       tiles = tiles.filter((t) => !removedIds.has(t.id));
 
-      const gained = clearScore(group.length);
+      const gained = Math.round(clearScore(group.length) * mult);
       score += gained;
       phases.push({
         kind: 'clear',
@@ -108,27 +118,55 @@ export function applyShot(state: GameState, angle: number): ShotResult {
         color: attached.color,
         count: group.length,
         gained,
+        combo,
       });
 
-      // 3) 밑동이 끊긴 덩어리 낙하
+      // 3) 아이템 연쇄.
+      // 터진 자리에서 또 아이템이 나오면 큐에 밀어 넣어 계속 이어간다.
+      // 이미 사라진 타일은 tiles에서 빠져 있으므로 두 번 세지 않는다.
+      const queue: Tile[] = group.filter((t) => t.item !== undefined);
+      while (queue.length > 0) {
+        const source = queue.shift()!;
+        const targets = blastTargets(tiles, parity, source);
+        const ids = new Set(targets.map((t) => t.id));
+        tiles = tiles.filter((t) => !ids.has(t.id));
+
+        const blasted = Math.round(itemScore(targets.length) * mult);
+        score += blasted;
+        phases.push({
+          kind: 'item',
+          item: source.item!,
+          origin: { r: source.r, c: source.c },
+          removed: [...ids],
+          gained: blasted,
+        });
+
+        for (const t of targets) if (t.item !== undefined) queue.push(t);
+      }
+
+      // 4) 밑동이 끊긴 덩어리 낙하
       const floating = findFloating(tiles, parity);
       if (floating.length > 0) {
         const ids = new Set(floating.map((t) => t.id));
         tiles = tiles.filter((t) => !ids.has(t.id));
-        const dropped = dropScore(floating);
+        const dropped = Math.round(dropScore(floating) * mult);
         score += dropped;
         phases.push({ kind: 'drop', ids: [...ids], gained: dropped });
       }
     }
   }
 
-  // 4) 탄약 교대
+  // 헛친 발은 콤보를 끊는다.
+  if (!cleared) combo = 0;
+
+  // 5) 탄약 교대
   const [picked, rng] = pickAmmo(tiles, state.rngState);
   let out: GameState = {
     ...state,
     tiles,
     rowParity: parity,
     nextId,
+    combo,
     score,
     best: Math.max(state.best, score),
     current: state.next,
@@ -137,14 +175,14 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     rngState: rng,
   };
 
-  // 5) 천장 하강
+  // 6) 천장 하강
   if (out.shotsFired % SHOTS_PER_DESCENT === 0) {
     const d = descend(out);
     out = d.state;
     phases.push(d.phase);
   }
 
-  // 6) 게임 오버
+  // 7) 게임 오버
   if (maxRow(out.tiles) >= DEATH_ROW) {
     out = { ...out, status: 'over' };
     phases.push({ kind: 'gameover' });

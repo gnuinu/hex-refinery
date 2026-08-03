@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ITEM_NAME } from '../config/theme';
+import { cellCenter } from '../domain/hex';
 import { applyShot, createGame } from '../domain/resolve';
-import type { GameState, Phase, Point, Status, Tile } from '../domain/types';
+import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
 import { loadBest, loadSession, saveBest, saveSession } from './persist';
 
 /**
@@ -26,13 +28,19 @@ export interface View {
    */
   flying: number | null;
   clearing: ReadonlySet<number>;
+  /** 아이템 폭발로 사라지는 중인 타일. 소멸과 다른 연출을 준다. */
+  blasting: ReadonlySet<number>;
   dropping: ReadonlySet<number>;
   fresh: ReadonlySet<number>;
+  /** 아이템이 터진 자리의 충격파. key가 바뀌면 애니메이션이 다시 돈다. */
+  blast: { x: number; y: number; item: ItemKind; key: number } | null;
+  /** 연속 소멸 횟수. */
+  combo: number;
   banner: string | null;
 }
 
 /** 단계별 체류 시간(ms). 짧게 유지해야 연사가 답답하지 않다. */
-const T = { attach: 45, clear: 185, settle: 40, drop: 300, descend: 185 };
+const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 300, descend: 185 };
 
 /** 탄속(px/ms)과 최소 비행 시간. 가까운 표적도 순간이동처럼 보이지 않게 한다. */
 const SPEED = 2.6;
@@ -49,8 +57,11 @@ const baseView = (s: GameState): View => ({
   status: s.status,
   flying: null,
   clearing: EMPTY,
+  blasting: EMPTY,
   dropping: EMPTY,
   fresh: EMPTY,
+  blast: null,
+  combo: s.combo,
   banner: null,
 });
 
@@ -92,6 +103,9 @@ export function useGame() {
 
   /** 비행 중인 탄 노드. 좌표는 React를 거치지 않고 여기에 직접 쓴다. */
   const flightRef = useRef<SVGGElement | null>(null);
+
+  /** 충격파를 매번 새로 그리게 하는 카운터. */
+  const blastKey = useRef(0);
 
   const patch = useCallback((p: Partial<View>) => {
     setView((v) => ({ ...v, ...p }));
@@ -160,6 +174,7 @@ export function useGame() {
             patch({
               clearing: new Set(ph.removed),
               score,
+              combo: ph.combo,
               fresh: EMPTY,
               banner: ph.count >= 4 ? `${ph.count}연결 +${ph.gained}` : null,
             });
@@ -168,6 +183,24 @@ export function useGame() {
             tiles = tiles.filter((t) => !gone.has(t.id));
             patch({ tiles, clearing: EMPTY });
             await sleep(T.settle);
+            break;
+          }
+
+          case 'item': {
+            score += ph.gained;
+            const at = cellCenter(ph.origin, parity);
+            patch({
+              blasting: new Set(ph.removed),
+              blast: { x: at.x, y: at.y, item: ph.item, key: ++blastKey.current },
+              score,
+              fresh: EMPTY,
+              // 지울 게 없는 아이템이 터지면 0점이다. '+0'은 고장난 것처럼 보이니 띄우지 않는다.
+              banner: ph.gained > 0 ? `${ITEM_NAME[ph.item]} +${ph.gained}` : null,
+            });
+            await sleep(T.item);
+            const gone = new Set(ph.removed);
+            tiles = tiles.filter((t) => !gone.has(t.id));
+            patch({ tiles, blasting: EMPTY, blast: null });
             break;
           }
 
@@ -207,11 +240,13 @@ export function useGame() {
         current: to.current,
         next: to.next,
         shotsFired: to.shotsFired,
+        combo: to.combo,
         score: to.score,
         best: to.best,
         status: to.status,
         flying: null,
         fresh: EMPTY,
+        blast: null,
         banner: null,
       });
     },
