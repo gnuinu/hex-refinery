@@ -9,7 +9,10 @@ export function Hud({ view }: { view: View }) {
     <header className="hud">
       <div className="hud-block">
         <span className="hud-label">점수</span>
-        <span className="hud-value">{view.score.toLocaleString()}</span>
+        {/* key가 바뀌면 새로 마운트되면서 튀어오르는 연출이 다시 돈다. */}
+        <span className="hud-value pop" key={view.score}>
+          {view.score.toLocaleString()}
+        </span>
       </div>
 
       {combo > 0 && (
