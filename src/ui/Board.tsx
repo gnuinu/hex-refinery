@@ -52,7 +52,13 @@ interface Props {
   view: View;
   onShoot: (angle: number) => void;
   flightRef: React.Ref<SVGGElement>;
+  boardRef: React.RefObject<SVGSVGElement | null>;
+  /** 시작 화면이나 설명이 떠 있는 동안은 조준도 발사도 막는다. */
+  paused: boolean;
 }
+
+/** 타일이 이 행까지 내려오면 화면에 붉은 경고를 깐다. */
+const DANGER_FROM = DEATH_ROW - 2;
 
 /**
  * 구체 하나. 원 세 장으로 만든다 —
@@ -146,6 +152,12 @@ const Defs = memo(function Defs() {
       <clipPath id="board-clip">
         <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} />
       </clipPath>
+
+      {/* 가운데는 비우고 가장자리만 붉게 — 화면을 가리지 않으면서 위험만 알린다. */}
+      <radialGradient id="danger-glow" cx="50%" cy="50%" r="72%">
+        <stop offset="55%" stopColor={COLORS.deathLine} stopOpacity={0} />
+        <stop offset="100%" stopColor={COLORS.deathLine} stopOpacity={0.42} />
+      </radialGradient>
     </defs>
   );
 });
@@ -203,12 +215,23 @@ const TileLayer = memo(function TileLayer({
   );
 });
 
-export function Board({ view, onShoot, flightRef }: Props) {
-  const svgRef = useRef<SVGSVGElement>(null);
+export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
+  const svgRef = boardRef;
+  const barrelRef = useRef<SVGGElement>(null);
   const [angle, setAngle] = useState(Math.PI / 2);
   const [aiming, setAiming] = useState(false);
 
+  /**
+   * 마우스가 달린 기기인지. PC에서는 누르지 않아도 조준이 따라다녀야 하고
+   * 조준선도 늘 진해야 한다 — 눌러야만 보이면 화면이 죽어 있는 것처럼 느껴진다.
+   */
+  const [fine, setFine] = useState(false);
+  useEffect(() => {
+    setFine(window.matchMedia?.('(pointer: fine)').matches ?? false);
+  }, []);
+
   const over = view.status === 'over';
+  const locked = over || paused;
 
   const toAngle = useCallback((clientX: number, clientY: number) => {
     const el = svgRef.current;
@@ -254,8 +277,44 @@ export function Board({ view, onShoot, flightRef }: Props) {
   angleRef.current = angle;
   const shootRef = useRef(onShoot);
   shootRef.current = onShoot;
-  const overRef = useRef(over);
-  overRef.current = over;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+
+  /** 발사할 때 포신이 뒤로 밀렸다 돌아온다. 쐈다는 감각을 만든다. */
+  const recoil = useCallback(() => {
+    const el = barrelRef.current;
+    if (!el) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    el.animate(
+      [{ transform: 'translateY(0px)' }, { transform: 'translateY(7px)' }, { transform: 'translateY(0px)' }],
+      { duration: 170, easing: 'ease-out' },
+    );
+  }, []);
+
+  const fire = useCallback(
+    (a: number) => {
+      if (lockedRef.current) return;
+      recoil();
+      shootRef.current(a);
+    },
+    [recoil],
+  );
+  const fireRef = useRef(fire);
+  fireRef.current = fire;
+
+  /**
+   * PC에서는 마우스가 보드 밖에 있어도 조준이 따라와야 한다.
+   * 보드 폭이 460px이라 넓은 화면에서는 대부분이 보드 밖이고,
+   * 거기서 조준이 멈추면 게임이 죽은 것처럼 느껴진다.
+   */
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (lockedRef.current) return;
+      queueAngle(toAngle(e.clientX, e.clientY));
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [queueAngle, toAngle]);
 
   useEffect(() => {
     const held = new Set<string>();
@@ -275,7 +334,7 @@ export function Board({ view, onShoot, flightRef }: Props) {
     };
 
     const onDown = (e: KeyboardEvent) => {
-      if (overRef.current) return;
+      if (lockedRef.current) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         if (held.has(e.key)) return;
@@ -286,7 +345,7 @@ export function Board({ view, onShoot, flightRef }: Props) {
         }
       } else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        shootRef.current(angleRef.current);
+        fireRef.current(angleRef.current);
       }
     };
 
@@ -302,34 +361,29 @@ export function Board({ view, onShoot, flightRef }: Props) {
   }, []);
 
   const handleDown = (e: React.PointerEvent) => {
-    if (over) return;
+    if (locked) return;
     svgRef.current?.setPointerCapture?.(e.pointerId);
     setAiming(true);
     queueAngle(toAngle(e.clientX, e.clientY));
   };
 
-  const handleMove = (e: React.PointerEvent) => {
-    if (over) return;
-    queueAngle(toAngle(e.clientX, e.clientY));
-  };
-
   const handleUp = (e: React.PointerEvent) => {
-    if (over) return;
+    if (locked) return;
     setAiming(false);
-    onShoot(toAngle(e.clientX, e.clientY));
+    fire(toAngle(e.clientX, e.clientY));
   };
 
   const gaugeRatio = (view.shotsFired % SHOTS_PER_DESCENT) / SHOTS_PER_DESCENT;
   const landing = guide.cell ? cellCenter(guide.cell, view.parity) : null;
   const flyingColor = view.flying ?? view.current;
+  const danger = view.tiles.some((t) => t.r >= DANGER_FROM);
 
   return (
     <svg
       ref={svgRef}
-      className="board"
+      className={`board${locked ? ' locked' : ''}`}
       viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
       onPointerDown={handleDown}
-      onPointerMove={handleMove}
       onPointerUp={handleUp}
       onPointerCancel={() => setAiming(false)}
       role="application"
@@ -361,8 +415,9 @@ export function Board({ view, onShoot, flightRef }: Props) {
         className="gauge"
       />
 
-      {/* 사망선 */}
+      {/* 사망선. 타일이 가까워지면 같이 붉게 뛴다. */}
       <line
+        className={danger ? 'death-line danger' : 'death-line'}
         x1={0}
         y1={DEATH_Y}
         x2={BOARD_W}
@@ -370,12 +425,11 @@ export function Board({ view, onShoot, flightRef }: Props) {
         stroke={COLORS.deathLine}
         strokeWidth={1.5}
         strokeDasharray="6 5"
-        opacity={0.7}
       />
 
       {/* 조준 보조선과 착지 예상 지점 */}
-      {!over && (
-        <g className={aiming ? 'aim aim-live' : 'aim'}>
+      {!locked && (
+        <g className={aiming || fine ? 'aim aim-live' : 'aim'}>
           <polyline
             className="aim-line"
             points={guide.path.map((p) => `${p.x},${p.y}`).join(' ')}
@@ -429,7 +483,10 @@ export function Board({ view, onShoot, flightRef }: Props) {
       {/* 발사구 */}
       <g style={{ transform: `translate(${CANNON.x}px, ${CANNON.y}px)` }}>
         <g className="barrel" style={{ transform: `rotate(${90 - (angle * 180) / Math.PI}deg)` }}>
-          <rect x={-4.5} y={-34} width={9} height={30} rx={4.5} fill="url(#barrel)" />
+          {/* 반동은 회전과 섞이지 않도록 안쪽 노드에서 따로 움직인다. */}
+          <g ref={barrelRef}>
+            <rect x={-4.5} y={-34} width={9} height={30} rx={4.5} fill="url(#barrel)" />
+          </g>
         </g>
         <circle r={17} fill="url(#socket)" stroke={COLORS.rail} strokeWidth={2} />
         {!view.flying && !over && <Orb color={view.current} r={TILE_R - 4.5} />}
@@ -453,6 +510,19 @@ export function Board({ view, onShoot, flightRef }: Props) {
       <g ref={flightRef} className={view.flying !== null ? 'flight on' : 'flight'}>
         <Orb color={flyingColor} r={TILE_R - 2.5} />
       </g>
+
+      {/* 사망선이 코앞이면 화면 가장자리가 붉게 뛴다. */}
+      {danger && (
+        <rect
+          className="danger-veil"
+          x={0}
+          y={0}
+          width={BOARD_W}
+          height={BOARD_H}
+          rx={10}
+          fill="url(#danger-glow)"
+        />
+      )}
     </svg>
   );
 }

@@ -46,6 +46,9 @@ const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 300, descend: 1
 const SPEED = 2.6;
 const MIN_TRAVEL = 90;
 
+/** 이 개수부터 화면이 흔들린다. 두 개짜리 소멸까지 흔들면 멀미가 난다. */
+const SHAKE_FROM = 4;
+
 const baseView = (s: GameState): View => ({
   tiles: s.tiles,
   parity: s.rowParity,
@@ -93,9 +96,12 @@ function pointAt(path: Point[], lens: number[], dist: number): Point {
 }
 
 export function useGame() {
+  /** 저장된 판이 있으면 시작 화면에 '이어하기'를 띄운다. */
+  const restored = useRef<GameState | null>(loadSession());
   const initial = useRef<GameState>(
-    loadSession() ?? createGame(Date.now() >>> 0, loadBest()),
+    restored.current ?? createGame(Date.now() >>> 0, loadBest()),
   );
+  const hasSession = restored.current !== null && restored.current.shotsFired > 0;
   const logical = useRef<GameState>(initial.current);
   const [view, setView] = useState<View>(() => baseView(initial.current));
   const [busy, setBusy] = useState(false);
@@ -106,6 +112,32 @@ export function useGame() {
 
   /** 충격파를 매번 새로 그리게 하는 카운터. */
   const blastKey = useRef(0);
+
+  /** 화면을 흔들 대상. 보드만 흔들어 HUD는 붙잡아 둔다. */
+  const boardRef = useRef<SVGSVGElement | null>(null);
+
+  /**
+   * 화면 흔들기. state를 거치지 않고 노드에 직접 애니메이션을 건다 —
+   * 흔들자고 리렌더를 일으키면 흔들리는 동안 프레임이 깎인다.
+   */
+  const shake = useCallback((count: number) => {
+    const el = boardRef.current;
+    if (!el) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const s = Math.min(10, 1.5 + count * 0.4);
+    el.animate(
+      [
+        { transform: 'translate(0px, 0px)' },
+        { transform: `translate(${s}px, ${-s * 0.6}px)` },
+        { transform: `translate(${-s * 0.85}px, ${s * 0.5}px)` },
+        { transform: `translate(${s * 0.5}px, ${s * 0.35}px)` },
+        { transform: `translate(${-s * 0.25}px, 0px)` },
+        { transform: 'translate(0px, 0px)' },
+      ],
+      { duration: 200 + s * 14, easing: 'ease-out' },
+    );
+  }, []);
 
   const patch = useCallback((p: Partial<View>) => {
     setView((v) => ({ ...v, ...p }));
@@ -171,6 +203,7 @@ export function useGame() {
           // 배너에 +380이 떠 있는데 HUD가 아직 0이면 그 시차가 그대로 보인다.
           case 'clear': {
             score += ph.gained;
+            if (ph.count >= SHAKE_FROM) shake(ph.count);
             patch({
               clearing: new Set(ph.removed),
               score,
@@ -188,6 +221,8 @@ export function useGame() {
 
           case 'item': {
             score += ph.gained;
+            // 아이템은 몇 개를 지웠든 한 번은 흔든다. 터졌다는 사실 자체가 사건이다.
+            shake(Math.max(SHAKE_FROM, ph.removed.length));
             const at = cellCenter(ph.origin, parity);
             patch({
               blasting: new Set(ph.removed),
@@ -206,6 +241,7 @@ export function useGame() {
 
           case 'drop': {
             score += ph.gained;
+            if (ph.ids.length >= SHAKE_FROM) shake(ph.ids.length);
             patch({
               dropping: new Set(ph.ids),
               score,
@@ -309,5 +345,5 @@ export function useGame() {
     saveSession(logical.current);
   }, []);
 
-  return { view, busy, shoot, reset, flightRef };
+  return { view, busy, shoot, reset, flightRef, boardRef, hasSession };
 }
