@@ -278,7 +278,7 @@ export function Board({ view, onShoot, flightRef }: Props) {
       onPointerUp={handleUp}
       onPointerCancel={() => setAiming(false)}
       role="application"
-      aria-label="정련 보드"
+      aria-label="게임 보드"
     >
       <Defs />
 
