@@ -20,7 +20,7 @@ export default function App() {
 
         {view.status === 'over' && (
           <div className="overlay">
-            <p className="over-label">정련 종료</p>
+            <p className="over-label">게임 종료</p>
             <p className="over-score">{view.score.toLocaleString()}</p>
             <p className="over-best">최고 {view.best.toLocaleString()}</p>
             <button className="restart" onClick={reset}>

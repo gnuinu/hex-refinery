@@ -1,4 +1,4 @@
-# hex-refinery
+# hex-refinery — 버블 슈터
 
 육각 격자에 매달린 공을 쏘아 맞히는 버블 슈터입니다.
 
@@ -62,6 +62,26 @@ npx vite build --config vite.single.config.ts
 ```
 
 `dist-single/index.html` 하나에 전부 들어갑니다. 폰으로 옮겨서 바로 열 때 편합니다.
+
+## 배포
+
+GitHub Pages에 올린다. `main`에 푸시하면 `.github/workflows/deploy.yml`이
+빌드해서 게시하고, 주소는 `https://gnuinu.github.io/hex-refinery/`다.
+
+처음 한 번은 저장소 **Settings → Pages → Source**를 `GitHub Actions`로 바꿔야 한다.
+이걸 안 하면 워크플로가 마지막 `deploy` 단계에서 실패한다.
+
+머지 전에 미리 보고 싶으면 Actions 탭에서 브랜치를 골라 수동 실행하면 된다
+(`workflow_dispatch`). 다만 그렇게 하면 실제 주소가 그 브랜치 내용으로 덮이므로
+확인이 끝나면 `main`에서 다시 한 번 돌린다.
+
+주소가 루트가 아니라 `/hex-refinery/` 아래인데, `base: './'`라 그대로 뜬다.
+서브패스에서 에셋·서비스워커·오프라인 재방문까지 확인했다.
+
+**GitHub Pages는 응답 헤더를 건드릴 수 없다.** 그래서 CSP를 헤더가 아니라
+`index.html`의 meta로 넣는다(`vite.config.ts`의 `cspMeta` 플러그인). 호스팅을
+옮겨도 따라온다는 장점이 있다. 캐시 제어도 불가능하지만 Pages의 기본 TTL이
+10분 수준이라, 서비스워커가 오래 캐시돼 옛 버전에 갇히는 문제는 생기지 않는다.
 
 ## 구조
 

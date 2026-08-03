@@ -6,7 +6,7 @@ export function Hud({ view }: { view: View }) {
   return (
     <header className="hud">
       <div className="hud-block">
-        <span className="hud-label">정련 점수</span>
+        <span className="hud-label">점수</span>
         <span className="hud-value">{view.score.toLocaleString()}</span>
       </div>
       <div className="hud-block hud-right">
