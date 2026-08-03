@@ -10,9 +10,12 @@ permissions:
   pages: write
   id-token: write
 
+# 배포는 한 번에 하나만 돈다. 다만 진행 중인 것을 끊지는 않는다 —
+# 업로드와 게시 사이에서 잘리면 Pages가 어중간한 상태로 남는다.
+# 대기 중인 실행은 어차피 최신 것만 남으니 손해도 없다.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -21,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc   # 앞서 고정한 22를 그대로 읽는다
+          node-version-file: .nvmrc   # 로컬과 CI가 같은 Node를 쓰게 한다
           cache: npm
       - run: npm ci
       - run: npm run build
