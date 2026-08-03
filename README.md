@@ -67,17 +67,14 @@ React 19 · TypeScript · Vite · vite-plugin-pwa.
 
 ---
 
-## 실행
+글자나 숫자는 화면에 없습니다. 색만 보면 됩니다.
 
-Node 22 LTS 기준이다 (`.nvmrc` 참고). nvm을 쓴다면:
+---
 
-```bash
-nvm install   # .nvmrc의 22를 읽는다
-nvm use
-```
+## 개발
 
-24 이상도 동작한다. 20.19~20.x는 vite는 통과하지만 `engines`에서 빼 뒀고,
-23.x는 vitest가 지원하지 않으니 쓰지 않는다.
+Node 22 LTS 기준입니다(`.nvmrc`). nvm을 쓴다면 `nvm install && nvm use`로 맞출 수 있습니다.
+24 이상도 동작하지만, 23.x는 vitest가 지원하지 않으니 피해 주세요.
 
 ```bash
 npm install
@@ -116,9 +113,9 @@ GitHub Pages에 올린다. `main`에 푸시하면 `.github/workflows/deploy.yml`
 ## 구조
 
 ```
-src/config/balance.ts   튜닝 상수 (여기만 고치면 난이도가 바뀐다)
-src/config/theme.ts     팔레트 — 구체 그라디언트 3색 + 림라이트
-src/domain/             React를 모르는 순수 로직
+src/config/balance.ts   튜닝 상수 — 난이도는 여기서만 바뀝니다
+src/config/theme.ts     팔레트 (구체 그라디언트 3색 + 림라이트)
+src/domain/             React를 전혀 모르는 순수 로직
   hex.ts                offset 육각 좌표, 이웃 6방, 픽셀 변환
   trajectory.ts         벽 반사 + 충돌 + 셀 스냅
   match.ts              동일 색 flood fill
