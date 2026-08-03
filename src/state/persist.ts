@@ -1,10 +1,12 @@
 import type { GameState } from '../domain/types';
 
 /**
- * 타일이 등급(tier)에서 색(color)으로 바뀌면서 저장 형식이 달라졌다.
- * 옛 세션을 읽으면 색 없는 타일이 그려지므로 키를 올려 무시한다.
+ * 저장 형식이 바뀔 때마다 키를 올린다. 옛 세션을 그대로 읽으면
+ * 없는 필드가 undefined로 들어와 점수가 NaN이 되는 식으로 조용히 망가진다.
+ *   v2 — 타일이 등급(tier)에서 색(color)으로 바뀜
+ *   v3 — 콤보와 아이템 추가
  */
-const KEY_SESSION = 'refinery.session.v2';
+const KEY_SESSION = 'refinery.session.v3';
 const KEY_BEST = 'refinery.best.v1';
 
 export function loadBest(): number {
@@ -31,6 +33,7 @@ export function loadSession(): GameState | null {
     if (parsed.status !== 'playing') return null;
     if (!Array.isArray(parsed.tiles)) return null;
     if (parsed.tiles.some((t) => typeof t?.color !== 'number')) return null;
+    if (typeof parsed.combo !== 'number') return null;
     return parsed;
   } catch {
     return null;

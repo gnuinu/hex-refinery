@@ -1,8 +1,14 @@
-import { COLOR_COUNT } from '../config/balance';
+import {
+  COLOR_COUNT,
+  COLOR_RUN_MAX,
+  COLOR_RUN_MIN,
+  ITEM_CHANCE,
+  ITEM_TABLE,
+} from '../config/balance';
 
 import { rowWidth } from './hex';
-import { randomInt } from './rng';
-import type { Tile } from './types';
+import { nextRandom, randomInt, weightedPick } from './rng';
+import type { ItemKind, Tile } from './types';
 
 /** 팔레트 전체에서 균등하게 하나. */
 function anyColor(rngState: number): [color: number, next: number] {
@@ -25,7 +31,22 @@ export function pickAmmo(tiles: Tile[], rngState: number): [color: number, next:
   return [candidates[idx], next];
 }
 
-/** 천장에 붙일 새 행 한 줄. */
+/** 아이템을 지닐지 굴린다. 대부분은 아무것도 나오지 않는다. */
+function rollItem(rngState: number): [item: ItemKind | undefined, next: number] {
+  const [v, r1] = nextRandom(rngState);
+  if (v >= ITEM_CHANCE) return [undefined, r1];
+
+  const [idx, r2] = weightedPick(
+    r1,
+    ITEM_TABLE.map((e) => e.weight),
+  );
+  return [ITEM_TABLE[idx].kind, r2];
+}
+
+/**
+ * 천장에 붙일 새 행 한 줄.
+ * 색은 칸마다 새로 뽑지 않고 COLOR_RUN_MIN~MAX개씩 이어 붙인다.
+ */
 export function makeRow(
   r: number,
   parity: 0 | 1,
@@ -36,10 +57,24 @@ export function makeRow(
   const out: Tile[] = [];
   let id = startId;
   let rng = rngState;
+
+  let color = 0;
+  let runLeft = 0;
+
   for (let c = 0; c < width; c++) {
-    const [color, next] = anyColor(rng);
-    rng = next;
-    out.push({ id: id++, color, r, c });
+    if (runLeft === 0) {
+      const [picked, r1] = anyColor(rng);
+      const [span, r2] = randomInt(r1, COLOR_RUN_MAX - COLOR_RUN_MIN + 1);
+      color = picked;
+      runLeft = COLOR_RUN_MIN + span;
+      rng = r2;
+    }
+    runLeft--;
+
+    const [item, r3] = rollItem(rng);
+    rng = r3;
+    out.push(item ? { id: id++, color, r, c, item } : { id: id++, color, r, c });
   }
+
   return [out, id, rng];
 }
