@@ -160,6 +160,88 @@ body {
   animation: dissolve 185ms ease-out forwards;
 }
 
+/* 아이템 폭발은 소멸보다 거칠게 — 더 크게 부풀고 더 하얗게 탄다. */
+.orb.blasting {
+  animation: blast-out 210ms cubic-bezier(0.3, 0, 0.7, 1) forwards;
+}
+
+/* 아이템이 어디 있는지 한눈에 들어오도록 테두리가 숨을 쉰다.
+   투명도만 움직이므로 레이아웃을 건드리지 않는다. */
+.item-ring {
+  animation: item-ring 1.5s ease-in-out infinite;
+}
+@keyframes item-ring {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes blast-out {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  30% {
+    transform: scale(1.5);
+    filter: brightness(3);
+  }
+  100% {
+    transform: scale(0.1);
+    filter: brightness(3.4);
+    opacity: 0;
+  }
+}
+
+/* ---------- 아이템 충격파 ---------- */
+.shock {
+  pointer-events: none;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.shock circle {
+  animation: shock-ring 320ms cubic-bezier(0.15, 0.8, 0.4, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.shock rect {
+  animation: shock-bar 320ms cubic-bezier(0.15, 0.8, 0.4, 1) forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.shock-color circle {
+  stroke: #ffe9a8;
+}
+
+@keyframes shock-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+
+/* 가로줄 아이템은 좌우로 쓸고 지나가는 편이 무엇을 지웠는지 바로 읽힌다. */
+@keyframes shock-bar {
+  0% {
+    transform: scaleX(0.05) scaleY(0.7);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scaleX(1) scaleY(1.5);
+    opacity: 0;
+  }
+}
+
 .orb.dropping {
   animation: fall 300ms cubic-bezier(0.5, 0, 1, 0.5) forwards;
 }
@@ -217,6 +299,85 @@ body {
 }
 .flight.on {
   opacity: 1;
+}
+
+/* ---------- 콤보 ---------- */
+.hud-combo {
+  align-items: center;
+  animation: combo-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.hud-combo .hud-value {
+  color: #ffd166;
+}
+@keyframes combo-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.combo-pop {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: combo-pop 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.combo-count {
+  font-family: var(--font-num);
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 0.9;
+  color: #ffd166;
+  text-shadow:
+    0 0 18px rgba(255, 209, 102, 0.55),
+    0 3px 0 rgba(0, 0, 0, 0.5);
+}
+.combo-word {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: #ffe6b0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+.combo-mult {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--live);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes combo-pop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5);
+  }
+  22% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.12);
+  }
+  40% {
+    transform: translateX(-50%) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-22px) scale(0.95);
+  }
 }
 
 /* ---------- 배너 / 오버레이 ---------- */
@@ -313,8 +474,17 @@ body {
   .orb,
   .banner,
   .aim-line,
-  .aim-mark {
+  .aim-mark,
+  .item-ring,
+  .shock circle,
+  .shock rect,
+  .hud-combo,
+  .combo-pop {
     animation: none !important;
     transition: none !important;
+  }
+  /* 애니메이션을 끄면 충격파가 화면에 남으므로 아예 감춘다. */
+  .shock {
+    display: none;
   }
 }

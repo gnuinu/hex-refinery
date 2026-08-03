@@ -10,10 +10,10 @@ import {
   SHOTS_PER_DESCENT,
   TILE_R,
 } from '../config/balance';
-import { COLORS, ORBS, orbStyle } from '../config/theme';
+import { COLORS, MARK, ORBS, orbStyle } from '../config/theme';
 import { cellCenter } from '../domain/hex';
 import { aimGuide } from '../domain/trajectory';
-import type { Tile } from '../domain/types';
+import type { ItemKind, Tile } from '../domain/types';
 import type { View } from '../state/useGame';
 
 const BOARD_H = CANNON.y + 46;
@@ -24,6 +24,29 @@ const ORB_R = TILE_R - 1.6;
 
 /** 방향키를 누르고 있을 때의 회전 속도(rad/ms). */
 const KEY_TURN_SPEED = 0.0016;
+
+/** 아이템 문양은 이 반지름을 기준으로 그려 두고, 다른 크기에는 비례로 줄인다. */
+const MARK_BASE_R = 18.4;
+
+/** 꼭짓점이 points개인 별. 톱니 모양을 좌표로 직접 쓰는 것보다 읽기 쉽다. */
+function starPath(points: number, outer: number, inner: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = -Math.PI / 2 + (Math.PI * i) / points;
+    pts.push(`${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+const ITEM_PATH: Record<ItemKind, string> = {
+  /** 사방으로 터지는 모양. */
+  bomb: starPath(8, 9.8, 4.6),
+  /** 가로줄을 쓸어버린다는 뜻의 좌우 화살표. */
+  line: 'M-10,0L-4.5,-5.2L-4.5,-2L4.5,-2L4.5,-5.2L10,0L4.5,5.2L4.5,2L-4.5,2L-4.5,5.2Z',
+  /** 같은 색 싹쓸이. */
+  color: starPath(5, 10, 4.3),
+};
 
 interface Props {
   view: View;
@@ -37,13 +60,33 @@ interface Props {
  * 필터(blur, drop-shadow)는 쓰지 않는다. 타일이 90개까지 늘어나므로
  * 프레임마다 필터를 다시 계산하면 그게 곧 끊김이 된다.
  */
-function Orb({ color, r }: { color: number; r: number }) {
+function Orb({ color, r, item }: { color: number; r: number; item?: ItemKind }) {
   const s = orbStyle(color);
   return (
     <>
       <circle r={r} fill={`url(#orb-${color})`} />
       <circle r={r} fill="url(#orb-gloss)" />
       <circle r={r} fill="none" stroke={s.rim} strokeWidth={1.3} strokeOpacity={0.55} />
+      {item !== undefined && (
+        <g style={{ transform: `scale(${r / MARK_BASE_R})` }}>
+          {/* 숨쉬듯 밝아지는 테두리. 아이템이 어디 있는지 한눈에 들어와야 한다. */}
+          <circle
+            className="item-ring"
+            r={MARK_BASE_R - 1.2}
+            fill="none"
+            stroke={MARK.ring}
+            strokeWidth={1.8}
+          />
+          <circle r={MARK_BASE_R * 0.64} fill={MARK.plate} />
+          <path
+            d={ITEM_PATH[item]}
+            fill={MARK.glyph}
+            stroke={MARK.glyphEdge}
+            strokeWidth={0.9}
+            strokeLinejoin="round"
+          />
+        </g>
+      )}
     </>
   );
 }
@@ -95,6 +138,14 @@ const Defs = memo(function Defs() {
         <stop offset="0%" stopColor={COLORS.railLive} stopOpacity={0.1} />
         <stop offset="100%" stopColor={COLORS.railLive} stopOpacity={0} />
       </radialGradient>
+
+      {/*
+        SVG 요소는 뷰박스보다 크게 늘어나 있고 그 여백에도 그림이 그려진다.
+        충격파나 떨어지는 타일이 보드 밖으로 삐져나가지 않게 잘라 낸다.
+      */}
+      <clipPath id="board-clip">
+        <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} />
+      </clipPath>
     </defs>
   );
 });
@@ -103,6 +154,7 @@ interface LayerProps {
   tiles: Tile[];
   parity: 0 | 1;
   clearing: ReadonlySet<number>;
+  blasting: ReadonlySet<number>;
   dropping: ReadonlySet<number>;
   fresh: ReadonlySet<number>;
 }
@@ -115,6 +167,7 @@ const TileLayer = memo(function TileLayer({
   tiles,
   parity,
   clearing,
+  blasting,
   dropping,
   fresh,
 }: LayerProps) {
@@ -124,11 +177,13 @@ const TileLayer = memo(function TileLayer({
         const p = cellCenter(t, parity);
         const state = clearing.has(t.id)
           ? 'clearing'
-          : dropping.has(t.id)
-            ? 'dropping'
-            : fresh.has(t.id)
-              ? 'fresh'
-              : '';
+          : blasting.has(t.id)
+            ? 'blasting'
+            : dropping.has(t.id)
+              ? 'dropping'
+              : fresh.has(t.id)
+                ? 'fresh'
+                : '';
         // 낙하가 일제히 수직으로 떨어지면 판박이로 보인다. id로 좌우 흔들림을 준다.
         const drift = ((t.id * 37) % 23) - 11;
         return (
@@ -139,7 +194,7 @@ const TileLayer = memo(function TileLayer({
                 { '--drift': `${drift}px`, '--spin': `${drift * 3}deg` } as React.CSSProperties
               }
             >
-              <Orb color={t.color} r={ORB_R} />
+              <Orb color={t.color} r={ORB_R} item={t.item} />
             </g>
           </g>
         );
@@ -345,13 +400,31 @@ export function Board({ view, onShoot, flightRef }: Props) {
         </g>
       )}
 
-      <TileLayer
-        tiles={view.tiles}
-        parity={view.parity}
-        clearing={view.clearing}
-        dropping={view.dropping}
-        fresh={view.fresh}
-      />
+      <g clipPath="url(#board-clip)">
+        <TileLayer
+          tiles={view.tiles}
+          parity={view.parity}
+          clearing={view.clearing}
+          blasting={view.blasting}
+          dropping={view.dropping}
+          fresh={view.fresh}
+        />
+
+        {/* 아이템이 터진 자리의 충격파. key를 바꿔 애니메이션을 매번 처음부터 돌린다. */}
+        {view.blast && (
+          <g
+            key={view.blast.key}
+            className={`shock shock-${view.blast.item}`}
+            style={{ transform: `translate(${view.blast.x}px, ${view.blast.y}px)` }}
+          >
+            {view.blast.item === 'line' ? (
+              <rect x={-BOARD_W / 2} y={-ORB_R} width={BOARD_W} height={ORB_R * 2} rx={ORB_R} />
+            ) : (
+              <circle r={ORB_R} />
+            )}
+          </g>
+        )}
+      </g>
 
       {/* 발사구 */}
       <g style={{ transform: `translate(${CANNON.x}px, ${CANNON.y}px)` }}>

@@ -47,3 +47,19 @@ export const ORBS: OrbStyle[] = [
 
 export const orbStyle = (color: number): OrbStyle =>
   ORBS[Math.max(1, Math.min(ORBS.length - 1, color))];
+
+/** 아이템 표시에 쓰는 색. 어떤 구슬 색 위에 올려도 읽혀야 한다. */
+export const MARK = {
+  /** 문양 뒤에 까는 어두운 원판. 밝은 구슬에서도 흰 문양이 보이게 한다. */
+  plate: 'rgba(9, 16, 20, 0.36)',
+  glyph: '#FFFFFF',
+  glyphEdge: 'rgba(8, 14, 17, 0.55)',
+  ring: '#FFFFFF',
+} as const;
+
+/** 화면에 띄우는 아이템 이름. */
+export const ITEM_NAME = {
+  bomb: '폭탄',
+  line: '번개',
+  color: '별',
+} as const;

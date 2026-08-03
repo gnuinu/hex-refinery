@@ -2,6 +2,7 @@ export * from './types';
 export * from './hex';
 export * from './board';
 export * from './match';
+export * from './items';
 export * from './floating';
 export * from './trajectory';
 export * from './resolve';
