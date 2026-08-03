@@ -17,7 +17,7 @@ export const ROW_H = TILE_D * Math.sqrt(3) / 2;
 export const BOARD_W = COLS * TILE_D;
 
 /** 이 행 이상으로 타일이 내려오면 게임 오버. */
-export const DEATH_ROW = 11;
+export const DEATH_ROW = 10;
 
 /** 발사구 위치 (보드 하단 중앙). */
 export const CANNON = { x: BOARD_W / 2, y: DEATH_ROW * ROW_H + TILE_D };
@@ -32,11 +32,41 @@ export const COLOR_COUNT = 6;
 /** 소멸에 필요한 최소 연결 개수. 같은 색 둘만 붙어도 사라진다. */
 export const MIN_MATCH = 2;
 
+/**
+ * 새 행을 만들 때 같은 색을 몇 개씩 이어 붙이는가.
+ * 칸마다 색을 독립적으로 뽑으면 보드가 잘게 부서져 한 발에 두세 개밖에 못 지운다.
+ * 덩어리로 깔아 둬야 한 발에 크게 터지는 맛이 난다.
+ */
+export const COLOR_RUN_MIN = 2;
+export const COLOR_RUN_MAX = 3;
+
+/** 타일 하나가 아이템을 지닐 확률. */
+export const ITEM_CHANCE = 0.045;
+
+/** 아이템 등장 가중치. 판을 뒤집는 것일수록 드물게 나와야 한다. */
+export const ITEM_TABLE = [
+  { kind: 'bomb', weight: 5 },
+  { kind: 'line', weight: 3 },
+  { kind: 'color', weight: 1 },
+] as const;
+
+/** 아이템으로 지운 타일의 점수 배율. 직접 맞춰 지운 것보다 후하다. */
+export const ITEM_MULT = 1.6;
+
+/**
+ * 연속으로 터뜨렸을 때 붙는 배율. 인덱스가 콤보 - 1이다.
+ * 범위를 넘으면 마지막 값을 쓴다.
+ */
+export const COMBO_MULT = [1, 1.2, 1.5, 2, 2.5, 3];
+
+/** 이 콤보부터 화면에 콤보 표시가 뜬다. */
+export const COMBO_SHOW_FROM = 2;
+
 /** 시작 시 채워둘 행 수. */
 export const INITIAL_ROWS = 5;
 
 /** 몇 발마다 천장이 한 줄 내려오는가. */
-export const SHOTS_PER_DESCENT = 5;
+export const SHOTS_PER_DESCENT = 3;
 
 /** 소멸 타일 하나의 기본 점수. */
 export const CLEAR_BASE = 10;

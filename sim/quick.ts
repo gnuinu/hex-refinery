@@ -20,17 +20,21 @@ const CAP = 400;
 const rows: number[] = [];
 
 for (let g = 0; g < N; g++) {
-  let s = createGame(g * 7919 + 13), n = 0, peak = 0;
+  let s = createGame(g * 7919 + 13), n = 0, peak = 0, topCombo = 0, items = 0;
   while (s.status === 'playing' && n < CAP) {
+    const before = s.tiles.filter((t) => t.item !== undefined).length;
     s = applyShot(s, choose(s)).state;
+    const after = s.tiles.filter((t) => t.item !== undefined).length;
+    if (after < before) items += before - after;
     peak = Math.max(peak, maxRow(s.tiles));
+    topCombo = Math.max(topCombo, s.combo);
     n++;
   }
   rows.push(n);
   const per = n > 0 ? Math.round(s.score / n) : 0;
   console.log(
     `game ${g}  shots=${n}  score=${s.score}  score/shot=${per}  ` +
-      `tiles=${s.tiles.length}  peakRow=${peak}  status=${s.status}`,
+      `tiles=${s.tiles.length}  peakRow=${peak}  maxCombo=${topCombo}  items=${items}  status=${s.status}`,
   );
 }
 

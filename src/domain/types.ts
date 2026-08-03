@@ -10,12 +10,22 @@ export interface Point {
 }
 
 /**
+ * 특수 타일이 지니는 효과. 그 타일이 사라질 때 발동한다.
+ *   bomb  — 인접 6칸을 함께 없앤다
+ *   line  — 그 타일이 있는 가로줄을 통째로 없앤다
+ *   color — 보드에 남은 같은 색을 전부 없앤다
+ */
+export type ItemKind = 'bomb' | 'line' | 'color';
+
+/**
  * 렌더링 시 id를 유지해야 이동/소멸 애니메이션이 끊기지 않는다.
  * color는 1..COLOR_COUNT 범위의 팔레트 인덱스이고, 타일의 정체성 그 자체다.
  */
 export interface Tile extends Cell {
   id: number;
   color: number;
+  /** 특수 효과. 평범한 타일은 없다. */
+  item?: ItemKind;
 }
 
 export type Status = 'playing' | 'over';
@@ -30,6 +40,8 @@ export interface GameState {
   /** 다음 탄약 색(프리뷰). */
   next: number;
   shotsFired: number;
+  /** 연속으로 무언가를 터뜨린 횟수. 한 발이라도 헛치면 0으로 돌아간다. */
+  combo: number;
   score: number;
   best: number;
   status: Status;
@@ -51,6 +63,17 @@ export type Phase =
       color: number;
       /** 소멸한 개수. 클수록 점수 가산이 붙는다. */
       count: number;
+      gained: number;
+      /** 이 발로 올라간 콤보 수. 1이면 콤보가 막 시작된 것이다. */
+      combo: number;
+    }
+  /** 아이템 발동. 연쇄로 여러 번 나올 수 있고 순서대로 재생하면 된다. */
+  | {
+      kind: 'item';
+      item: ItemKind;
+      /** 터진 자리. 충격파를 그릴 위치다. */
+      origin: Cell;
+      removed: number[];
       gained: number;
     }
   | { kind: 'drop'; ids: number[]; gained: number }
