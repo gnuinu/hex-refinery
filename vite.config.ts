@@ -40,9 +40,9 @@ export default defineConfig({
       // 미리 넣으면 첫 방문에 290KB를 더 받고 시작한다. 오프라인 실행에는 필요 없다.
       includeAssets: [],
       manifest: {
-        name: '버블 슈터',
-        short_name: '버블 슈터',
-        description: '같은 색 두 개만 붙어도 터지는 버블 슈터',
+        name: 'Hex Refinery',
+        short_name: 'Hex Refinery',
+        description: '같은 색 두 개만 붙어도 터지는 육각 버블 슈터',
         lang: 'ko',
         start_url: './',
         display: 'standalone',
