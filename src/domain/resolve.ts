@@ -160,7 +160,12 @@ export function applyShot(state: GameState, angle: number): ShotResult {
   if (!cleared) combo = 0;
 
   // 5) 탄약 교대
-  const [picked, rng] = pickAmmo(tiles, state.rngState);
+  let rng = state.rngState;
+let nextCurrent = state.next;
+if (tiles.length > 0 && !tiles.some((t) => t.color === nextCurrent)) {
+  [nextCurrent, rng] = pickAmmo(tiles, rng);
+}
+const [picked, nextRng] = pickAmmo(tiles, rng);
   let out: GameState = {
     ...state,
     tiles,
@@ -169,10 +174,10 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     combo,
     score,
     best: Math.max(state.best, score),
-    current: state.next,
+      current: nextCurrent,
     next: picked,
     shotsFired: state.shotsFired + 1,
-    rngState: rng,
+      rngState: nextRng,
   };
 
   // 6) 천장 하강

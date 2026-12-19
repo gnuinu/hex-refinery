@@ -101,7 +101,6 @@ export function useGame() {
   const initial = useRef<GameState>(
     restored.current ?? createGame(Date.now() >>> 0, loadBest()),
   );
-  const hasSession = restored.current !== null && restored.current.shotsFired > 0;
   const logical = useRef<GameState>(initial.current);
   const [view, setView] = useState<View>(() => baseView(initial.current));
   const [busy, setBusy] = useState(false);
@@ -345,5 +344,6 @@ export function useGame() {
     saveSession(logical.current);
   }, []);
 
+  const hasSession = view.status === 'playing' && view.shotsFired > 0;
   return { view, busy, shoot, reset, flightRef, boardRef, hasSession };
 }
