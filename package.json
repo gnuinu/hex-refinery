@@ -1,7 +1,7 @@
 {
-  "name": "ms",
+  "name": "hex-refinery",
   "version": "1.0.0",
-  "description": "",
+  "description": "같은 색 두 개만 붙어도 터지는 육각 버블 슈터 (PWA)",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
