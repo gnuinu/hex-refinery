@@ -51,9 +51,10 @@ const ITEM_PATH: Record<ItemKind, string> = {
 interface Props {
   view: View;
   onShoot: (angle: number) => void;
+  onSwap: () => void;
   flightRef: React.Ref<SVGGElement>;
   boardRef: React.RefObject<SVGSVGElement | null>;
-  /** 시작 화면이나 설명이 떠 있는 동안은 조준도 발사도 막는다. */
+  /** 시작 화면이나 설명/메뉴가 떠 있는 동안은 조준도 발사도 막는다. */
   paused: boolean;
 }
 
@@ -215,10 +216,10 @@ const TileLayer = memo(function TileLayer({
   );
 });
 
-export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
+export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Props) {
   const svgRef = boardRef;
   const barrelRef = useRef<SVGGElement>(null);
-    const activePointerId = useRef<number | null>(null);
+  const activePointerId = useRef<number | null>(null);
   const [angle, setAngle] = useState(Math.PI / 2);
   const [aiming, setAiming] = useState(false);
 
@@ -237,9 +238,21 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   const toAngle = useCallback((clientX: number, clientY: number) => {
     const el = svgRef.current;
     if (!el) return Math.PI / 2;
-    let x: number, y: number; const ctm = el.getScreenCTM?.(); if (ctm) { const pt = el.createSVGPoint(); pt.x = clientX; pt.y = clientY; const local = pt.matrixTransform(ctm.inverse()); x = local.x; y = local.y; } else { const box = el.getBoundingClientRect();
-    x = ((clientX - box.left) / box.width) * BOARD_W;
-    y = ((clientY - box.top) / box.height) * BOARD_H; }
+    let x: number;
+    let y: number;
+    const ctm = el.getScreenCTM?.();
+    if (ctm) {
+      const pt = el.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const local = pt.matrixTransform(ctm.inverse());
+      x = local.x;
+      y = local.y;
+    } else {
+      const box = el.getBoundingClientRect();
+      x = ((clientX - box.left) / box.width) * BOARD_W;
+      y = ((clientY - box.top) / box.height) * BOARD_H;
+    }
     const a = Math.atan2(CANNON.y - y, x - CANNON.x);
     return Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a));
   }, []);
@@ -278,6 +291,8 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   angleRef.current = angle;
   const shootRef = useRef(onShoot);
   shootRef.current = onShoot;
+  const swapRef = useRef(onSwap);
+  swapRef.current = onSwap;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
 
@@ -311,7 +326,7 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) return;
-if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
+      if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
       queueAngle(toAngle(e.clientX, e.clientY));
     };
     window.addEventListener('pointermove', onMove);
@@ -347,29 +362,33 @@ if (activePointerId.current !== null && e.pointerId !== activePointerId.current)
         }
       } else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-if (e.repeat) return;
+        if (e.repeat) return;
         fireRef.current(angleRef.current);
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (e.repeat) return;
+        swapRef.current();
       }
     };
 
-const onBlur = () => held.clear();
+    const onBlur = () => held.clear();
     const onUp = (e: KeyboardEvent) => held.delete(e.key);
 
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
-window.addEventListener('blur', onBlur);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
-window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', onBlur);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
   const handleDown = (e: React.PointerEvent) => {
     if (locked) return;
-if (activePointerId.current !== null) return;
-activePointerId.current = e.pointerId;
+    if (activePointerId.current !== null) return;
+    activePointerId.current = e.pointerId;
     svgRef.current?.setPointerCapture?.(e.pointerId);
     setAiming(true);
     queueAngle(toAngle(e.clientX, e.clientY));
@@ -377,22 +396,29 @@ activePointerId.current = e.pointerId;
 
   const handleUp = (e: React.PointerEvent) => {
     if (locked) return;
-if (activePointerId.current !== e.pointerId) return;
-activePointerId.current = null;
+    if (activePointerId.current !== e.pointerId) return;
+    activePointerId.current = null;
     setAiming(false);
     fire(toAngle(e.clientX, e.clientY));
   };
 
-const handleCancel = (e: React.PointerEvent) => {
-  if (activePointerId.current !== e.pointerId) return;
-  activePointerId.current = null;
-  setAiming(false);
-};
+  const handleCancel = (e: React.PointerEvent) => {
+    if (activePointerId.current !== e.pointerId) return;
+    activePointerId.current = null;
+    setAiming(false);
+  };
+
+  const handleSwapPointer = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (locked) return;
+    onSwap();
+  };
 
   const gaugeRatio = (view.shotsFired % SHOTS_PER_DESCENT) / SHOTS_PER_DESCENT;
   const landing = guide.cell ? cellCenter(guide.cell, view.parity) : null;
   const flyingColor = view.flying ?? view.current;
   const danger = view.tiles.some((t) => t.r >= DANGER_FROM);
+  const canSwap = !locked && view.current !== view.next;
 
   return (
     <svg
@@ -508,9 +534,24 @@ const handleCancel = (e: React.PointerEvent) => {
         {!view.flying && !over && <Orb color={view.current} r={TILE_R - 4.5} />}
       </g>
 
-      {/* 다음 탄 프리뷰 */}
-      <g style={{ transform: `translate(${CANNON.x - 64}px, ${CANNON.y}px)` }}>
-        <circle r={15} fill="url(#socket)" stroke={COLORS.rail} strokeWidth={1.5} />
+      {/* 다음 탄 프리뷰 (누르거나 S/↑/↓로 현재 탄과 교체) */}
+      <g
+        className={`next-slot${canSwap ? ' can-swap' : ''}`}
+        style={{ transform: `translate(${CANNON.x - 64}px, ${CANNON.y}px)` }}
+        onPointerDown={handleSwapPointer}
+        onPointerUp={(e) => e.stopPropagation()}
+        onPointerCancel={(e) => e.stopPropagation()}
+        role="button"
+        aria-label="다음 탄과 교체"
+      >
+        <circle className="next-hit" r={22} fill="transparent" />
+        <circle
+          className="next-socket"
+          r={15}
+          fill="url(#socket)"
+          stroke={COLORS.rail}
+          strokeWidth={1.5}
+        />
         <g opacity={0.9}>
           <Orb color={view.next} r={11} />
         </g>
