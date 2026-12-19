@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEATH_ROW, SHOTS_PER_DESCENT } from '../config/balance';
-import { applyShot, createGame } from './resolve';
+import { applyShot, createGame, swapAmmo } from './resolve';
 import type { GameState, Tile } from './types';
 
 function makeState(overrides: Partial<GameState> = {}): GameState {
@@ -99,5 +99,24 @@ describe('resolve applyShot', () => {
     expect(state.status).toBe('over');
     expect(phases.some((p) => p.kind === 'gameover')).toBe(true);
     expect(applyShot(state, Math.PI / 2).phases).toEqual([]);
+  });
+});
+
+describe('resolve swapAmmo', () => {
+  it('진행 중이고 색이 다르면 current와 next를 교체한다', () => {
+    const s = makeState({ current: 1, next: 3 });
+    const swapped = swapAmmo(s);
+
+    expect(swapped.current).toBe(3);
+    expect(swapped.next).toBe(1);
+    expect(swapped.shotsFired).toBe(s.shotsFired);
+  });
+
+  it('같은 색이거나 게임 종료 상태에서는 상태를 그대로 유지한다', () => {
+    const same = makeState({ current: 2, next: 2 });
+    expect(swapAmmo(same)).toBe(same);
+
+    const over = makeState({ current: 1, next: 3, status: 'over' });
+    expect(swapAmmo(over)).toBe(over);
   });
 });

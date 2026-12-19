@@ -51,8 +51,8 @@ body {
 /* ---------- HUD ---------- */
 .hud {
   display: flex;
-  align-items: baseline;
-  gap: 18px;
+  align-items: center;
+  gap: 14px;
   padding: 2px 4px;
 }
 .hud-block {
@@ -63,11 +63,44 @@ body {
 .hud-right-group {
   margin-left: auto;
   display: flex;
-  align-items: baseline;
-  gap: 18px;
+  align-items: center;
+  gap: 14px;
 }
 .hud-right {
   align-items: flex-end;
+}
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(127, 232, 210, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dim);
+  cursor: pointer;
+  transition:
+    background 130ms ease-out,
+    color 130ms ease-out,
+    transform 90ms ease-out;
+}
+.hud-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+.hud-btn:active {
+  transform: scale(0.94);
+}
+.hud-btn:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
 }
 .hud-label {
   font-size: 10px;
@@ -120,6 +153,13 @@ body {
 }
 .board.locked {
   cursor: default;
+}
+
+.next-slot.can-swap {
+  cursor: pointer;
+}
+.next-slot.can-swap:hover .next-socket {
+  stroke: var(--live);
 }
 
 .death-line {

@@ -44,6 +44,17 @@ export function createGame(seed: number, best = 0): GameState {
   };
 }
 
+/** 현재 탄과 다음 탄을 교체한다. 순수 함수. */
+export function swapAmmo(state: GameState): GameState {
+  if (state.status !== 'playing') return state;
+  if (state.current === state.next) return state;
+  return {
+    ...state,
+    current: state.next,
+    next: state.current,
+  };
+}
+
 /** 천장을 한 줄 내린다. 기존 타일이 모두 한 행 내려가고 패리티가 뒤집힌다. */
 function descend(state: GameState): { state: GameState; phase: Phase } {
   const parity: 0 | 1 = state.rowParity === 0 ? 1 : 0;
@@ -161,11 +172,11 @@ export function applyShot(state: GameState, angle: number): ShotResult {
 
   // 5) 탄약 교대
   let rng = state.rngState;
-let nextCurrent = state.next;
-if (tiles.length > 0 && !tiles.some((t) => t.color === nextCurrent)) {
-  [nextCurrent, rng] = pickAmmo(tiles, rng);
-}
-const [picked, nextRng] = pickAmmo(tiles, rng);
+  let nextCurrent = state.next;
+  if (tiles.length > 0 && !tiles.some((t) => t.color === nextCurrent)) {
+    [nextCurrent, rng] = pickAmmo(tiles, rng);
+  }
+  const [picked, nextRng] = pickAmmo(tiles, rng);
   let out: GameState = {
     ...state,
     tiles,
@@ -174,10 +185,10 @@ const [picked, nextRng] = pickAmmo(tiles, rng);
     combo,
     score,
     best: Math.max(state.best, score),
-      current: nextCurrent,
+    current: nextCurrent,
     next: picked,
     shotsFired: state.shotsFired + 1,
-      rngState: nextRng,
+    rngState: nextRng,
   };
 
   // 6) 천장 하강

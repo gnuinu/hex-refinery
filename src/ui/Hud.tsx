@@ -1,7 +1,14 @@
 import { COMBO_SHOW_FROM, SHOTS_PER_DESCENT } from '../config/balance';
 import type { View } from '../state/useGame';
 
-export function Hud({ view }: { view: View }) {
+interface Props {
+  view: View;
+  muted: boolean;
+  onToggleMute: () => void;
+  onOpenMenu: () => void;
+}
+
+export function Hud({ view, muted, onToggleMute, onOpenMenu }: Props) {
   const until = SHOTS_PER_DESCENT - (view.shotsFired % SHOTS_PER_DESCENT);
   const combo = view.combo >= COMBO_SHOW_FROM ? view.combo : 0;
 
@@ -23,14 +30,52 @@ export function Hud({ view }: { view: View }) {
       )}
 
       <div className="hud-right-group">
-      <div className="hud-block hud-right">
-        <span className="hud-label">최고</span>
-        <span className="hud-value dim">{view.best.toLocaleString()}</span>
-      </div>
-      <div className="hud-block hud-right">
-        <span className="hud-label">하강까지</span>
-        <span className="hud-value dim">{until}발</span>
-      </div>
+        <div className="hud-block hud-right">
+          <span className="hud-label">최고</span>
+          <span className="hud-value dim">{view.best.toLocaleString()}</span>
+        </div>
+        <div className="hud-block hud-right">
+          <span className="hud-label">하강까지</span>
+          <span className="hud-value dim">{until}발</span>
+        </div>
+        <div className="hud-actions">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onToggleMute}
+            aria-label={muted ? '소리 켜기' : '음소거'}
+            aria-pressed={muted}
+            title={muted ? '소리 켜기' : '음소거'}
+          >
+            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              {muted ? (
+                <>
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                  <line x1="16" y1="9" x2="22" y2="15" />
+                </>
+              ) : (
+                <>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </>
+              )}
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={onOpenMenu}
+            aria-label="메뉴 열기"
+            title="메뉴"
+          >
+            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
   );
