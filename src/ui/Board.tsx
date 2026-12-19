@@ -218,6 +218,7 @@ const TileLayer = memo(function TileLayer({
 export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   const svgRef = boardRef;
   const barrelRef = useRef<SVGGElement>(null);
+    const activePointerId = useRef<number | null>(null);
   const [angle, setAngle] = useState(Math.PI / 2);
   const [aiming, setAiming] = useState(false);
 
@@ -236,9 +237,9 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   const toAngle = useCallback((clientX: number, clientY: number) => {
     const el = svgRef.current;
     if (!el) return Math.PI / 2;
-    const box = el.getBoundingClientRect();
-    const x = ((clientX - box.left) / box.width) * BOARD_W;
-    const y = ((clientY - box.top) / box.height) * BOARD_H;
+    let x: number, y: number; const ctm = el.getScreenCTM?.(); if (ctm) { const pt = el.createSVGPoint(); pt.x = clientX; pt.y = clientY; const local = pt.matrixTransform(ctm.inverse()); x = local.x; y = local.y; } else { const box = el.getBoundingClientRect();
+    x = ((clientX - box.left) / box.width) * BOARD_W;
+    y = ((clientY - box.top) / box.height) * BOARD_H; }
     const a = Math.atan2(CANNON.y - y, x - CANNON.x);
     return Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a));
   }, []);
@@ -310,6 +311,7 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) return;
+if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
       queueAngle(toAngle(e.clientX, e.clientY));
     };
     window.addEventListener('pointermove', onMove);
@@ -345,23 +347,29 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
         }
       } else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
+if (e.repeat) return;
         fireRef.current(angleRef.current);
       }
     };
 
+const onBlur = () => held.clear();
     const onUp = (e: KeyboardEvent) => held.delete(e.key);
 
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
+window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+window.removeEventListener('blur', onBlur);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
   const handleDown = (e: React.PointerEvent) => {
     if (locked) return;
+if (activePointerId.current !== null) return;
+activePointerId.current = e.pointerId;
     svgRef.current?.setPointerCapture?.(e.pointerId);
     setAiming(true);
     queueAngle(toAngle(e.clientX, e.clientY));
@@ -369,9 +377,17 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
 
   const handleUp = (e: React.PointerEvent) => {
     if (locked) return;
+if (activePointerId.current !== e.pointerId) return;
+activePointerId.current = null;
     setAiming(false);
     fire(toAngle(e.clientX, e.clientY));
   };
+
+const handleCancel = (e: React.PointerEvent) => {
+  if (activePointerId.current !== e.pointerId) return;
+  activePointerId.current = null;
+  setAiming(false);
+};
 
   const gaugeRatio = (view.shotsFired % SHOTS_PER_DESCENT) / SHOTS_PER_DESCENT;
   const landing = guide.cell ? cellCenter(guide.cell, view.parity) : null;
@@ -385,7 +401,7 @@ export function Board({ view, onShoot, flightRef, boardRef, paused }: Props) {
       viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
       onPointerDown={handleDown}
       onPointerUp={handleUp}
-      onPointerCancel={() => setAiming(false)}
+      onPointerCancel={handleCancel}
       role="application"
       aria-label="게임 보드"
     >
