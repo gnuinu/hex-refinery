@@ -27,6 +27,7 @@ jobs:
           node-version-file: .nvmrc   # 로컬과 CI가 같은 Node를 쓰게 한다
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
