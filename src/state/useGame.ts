@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITEM_NAME } from '../config/theme';
 import { cellCenter } from '../domain/hex';
-import { applyShot, createGame } from '../domain/resolve';
+import { applyShot, createGame, swapAmmo } from '../domain/resolve';
 import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
 import { loadBest, loadSession, saveBest, saveSession } from './persist';
+import {
+  playClear,
+  playDescend,
+  playDrop,
+  playGameOver,
+  playItem,
+  playShoot,
+  playSwap,
+  unlockSfx,
+} from './sfx';
 
 /**
  * 빈 집합은 하나를 돌려 쓴다.
@@ -202,6 +212,7 @@ export function useGame() {
           // 배너에 +380이 떠 있는데 HUD가 아직 0이면 그 시차가 그대로 보인다.
           case 'clear': {
             score += ph.gained;
+            playClear(ph.combo);
             if (ph.count >= SHAKE_FROM) shake(ph.count);
             patch({
               clearing: new Set(ph.removed),
@@ -220,6 +231,7 @@ export function useGame() {
 
           case 'item': {
             score += ph.gained;
+            playItem();
             // 아이템은 몇 개를 지웠든 한 번은 흔든다. 터졌다는 사실 자체가 사건이다.
             shake(Math.max(SHAKE_FROM, ph.removed.length));
             const at = cellCenter(ph.origin, parity);
@@ -240,6 +252,7 @@ export function useGame() {
 
           case 'drop': {
             score += ph.gained;
+            playDrop(ph.ids.length);
             if (ph.ids.length >= SHAKE_FROM) shake(ph.ids.length);
             patch({
               dropping: new Set(ph.ids),
@@ -254,6 +267,7 @@ export function useGame() {
           }
 
           case 'descend':
+            playDescend();
             parity = parity === 0 ? 1 : 0;
             tiles = [...ph.added, ...tiles.map((t) => ({ ...t, r: t.r + 1 }))];
             patch({ tiles, parity, fresh: new Set(ph.added.map((t) => t.id)) });
@@ -261,6 +275,7 @@ export function useGame() {
             break;
 
           case 'gameover':
+            playGameOver();
             patch({ status: 'over' });
             break;
 
@@ -285,7 +300,7 @@ export function useGame() {
         banner: null,
       });
     },
-    [patch, travel],
+    [patch, shake, travel],
   );
 
   /**
@@ -305,6 +320,8 @@ export function useGame() {
       const from = logical.current;
       if (from.status !== 'playing') return;
 
+      unlockSfx();
+      playShoot();
       const { state: to, phases } = applyShot(from, angle);
       logical.current = to;
       busyRef.current = true;
@@ -324,6 +341,18 @@ export function useGame() {
     },
     [replay],
   );
+
+  const swap = useCallback(() => {
+    if (busyRef.current) return;
+    const from = logical.current;
+    const next = swapAmmo(from);
+    if (next === from) return;
+    unlockSfx();
+    playSwap();
+    logical.current = next;
+    patch({ current: next.current, next: next.next });
+    saveSession(next);
+  }, [patch]);
 
   useEffect(() => {
     shootRef.current = shoot;
@@ -345,5 +374,5 @@ export function useGame() {
   }, []);
 
   const hasSession = view.status === 'playing' && view.shotsFired > 0;
-  return { view, busy, shoot, reset, flightRef, boardRef, hasSession };
+  return { view, busy, shoot, swap, reset, flightRef, boardRef, hasSession };
 }
