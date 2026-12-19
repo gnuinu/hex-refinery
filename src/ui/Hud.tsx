@@ -22,6 +22,7 @@ export function Hud({ view }: { view: View }) {
         </div>
       )}
 
+      <div className="hud-right-group">
       <div className="hud-block hud-right">
         <span className="hud-label">최고</span>
         <span className="hud-value dim">{view.best.toLocaleString()}</span>
@@ -29,6 +30,7 @@ export function Hud({ view }: { view: View }) {
       <div className="hud-block hud-right">
         <span className="hud-label">하강까지</span>
         <span className="hud-value dim">{until}발</span>
+      </div>
       </div>
     </header>
   );
