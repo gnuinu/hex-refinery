@@ -80,11 +80,9 @@ export default function App() {
         {help && <Help onClose={() => setHelp(false)} />}
       </div>
 
-      <p className="hint">
-        {screen === 'title'
-          ? '오프라인에서도 동작합니다. 홈 화면에 추가해 두면 앱처럼 열립니다.'
-          : '누르거나 ← → 로 조준하고, 떼거나 스페이스로 발사합니다.'}
-      </p>
+      {screen === 'playing' && (
+        <p className="hint">누르거나 ← → 로 조준하고, 떼거나 스페이스로 발사합니다.</p>
+      )}
     </main>
   );
 }

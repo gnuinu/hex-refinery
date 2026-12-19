@@ -48,7 +48,7 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
         <span className="title-orb o3" />
       </div>
 
-      <h1 className="title-name">버블 슈터</h1>
+      <h1 className="title-name">Hex Refinery</h1>
       <p className="title-sub">{SHARE_TEXT}</p>
 
       {best > 0 && <p className="title-best">최고 {best.toLocaleString()}</p>}
