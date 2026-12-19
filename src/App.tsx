@@ -1,36 +1,74 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { COMBO_SHOW_FROM } from './config/balance';
 import { comboMultiplier } from './domain/score';
+import { isMuted, setMuted, unlockSfx } from './state/sfx';
+import { useGame } from './state/useGame';
 import { Board } from './ui/Board';
 import { Help } from './ui/Help';
 import { Hud } from './ui/Hud';
 import { Title } from './ui/Title';
-import { useGame } from './state/useGame';
 
 type Screen = 'title' | 'playing';
 
 export default function App() {
-  const { view, shoot, reset, flightRef, boardRef, hasSession } = useGame();
+  const { view, shoot, swap, reset, flightRef, boardRef, hasSession } = useGame();
   const [screen, setScreen] = useState<Screen>('title');
   const [help, setHelp] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [muted, setMutedState] = useState(() => isMuted());
 
   const startNew = () => {
+    unlockSfx();
+    setMenuOpen(false);
     reset();
     setScreen('playing');
   };
 
-  // 시작 화면과 설명이 떠 있는 동안은 뒤의 보드가 반응하면 안 된다.
-  const paused = screen === 'title' || help;
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setMutedState(next);
+    if (!next) unlockSfx();
+  };
+
+  const goTitle = () => {
+    setMenuOpen(false);
+    setScreen('title');
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (help) {
+        setHelp(false);
+      } else if (screen === 'playing' && view.status === 'playing') {
+        setMenuOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [help, screen, view.status]);
+
+  // 시작 화면, 설명, 인게임 메뉴가 떠 있는 동안은 뒤의 보드가 반응하면 안 된다.
+  const paused = screen === 'title' || help || menuOpen;
 
   return (
     <main className="app">
       {/* 시작 화면에서는 0점짜리 HUD가 붙어 있어 봐야 어수선하기만 하다. */}
-      {screen === 'playing' && <Hud view={view} />}
+      {screen === 'playing' && (
+        <Hud
+          view={view}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onOpenMenu={() => setMenuOpen(true)}
+        />
+      )}
 
       <div className="stage">
         <Board
           view={view}
           onShoot={shoot}
+          onSwap={swap}
           flightRef={flightRef}
           boardRef={boardRef}
           paused={paused}
@@ -55,10 +93,32 @@ export default function App() {
           <Title
             best={view.best}
             hasSession={hasSession}
-            onContinue={() => setScreen('playing')}
+            onContinue={() => {
+              unlockSfx();
+              setScreen('playing');
+            }}
             onNewGame={startNew}
             onHelp={() => setHelp(true)}
           />
+        )}
+
+        {screen === 'playing' && menuOpen && view.status === 'playing' && (
+          <div className="overlay" role="dialog" aria-modal="true" aria-label="일시정지 메뉴">
+            <p className="over-label">일시정지</p>
+            <p className="over-score">{view.score.toLocaleString()}</p>
+            <p className="over-best">최고 {view.best.toLocaleString()}</p>
+            <div className="over-menu">
+              <button type="button" className="btn btn-main" onClick={() => setMenuOpen(false)}>
+                계속하기
+              </button>
+              <button type="button" className="btn" onClick={startNew}>
+                다시 시작
+              </button>
+              <button type="button" className="btn" onClick={goTitle}>
+                처음 화면
+              </button>
+            </div>
+          </div>
         )}
 
         {screen === 'playing' && view.status === 'over' && (
@@ -67,10 +127,10 @@ export default function App() {
             <p className="over-score">{view.score.toLocaleString()}</p>
             <p className="over-best">최고 {view.best.toLocaleString()}</p>
             <div className="over-menu">
-              <button className="btn btn-main" onClick={startNew}>
+              <button type="button" className="btn btn-main" onClick={startNew}>
                 다시 시작
               </button>
-              <button className="btn" onClick={() => setScreen('title')}>
+              <button type="button" className="btn" onClick={goTitle}>
                 처음 화면
               </button>
             </div>
@@ -81,7 +141,9 @@ export default function App() {
       </div>
 
       {screen === 'playing' && (
-        <p className="hint">누르거나 ← → 로 조준하고, 떼거나 스페이스로 발사합니다.</p>
+        <p className="hint">
+          누르거나 ← → 로 조준, 떼거나 스페이스로 발사 · NEXT 클릭 또는 S로 교체
+        </p>
       )}
     </main>
   );
