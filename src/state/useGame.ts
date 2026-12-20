@@ -5,6 +5,7 @@ import { applyShot, createGame, swapAmmo } from '../domain/resolve';
 import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
 import { loadBest, loadSession, saveBest, saveSession } from './persist';
 import {
+  playAllClear,
   playClear,
   playDescend,
   playDrop,
@@ -46,11 +47,13 @@ export interface View {
   blast: { x: number; y: number; item: ItemKind; key: number } | null;
   /** 연속 소멸 횟수. */
   combo: number;
+  /** 올클리어 플래시 트리거. 값이 바뀔 때마다 애니메이션을 다시 돈다. */
+  allClear: number;
   banner: string | null;
 }
 
 /** 단계별 체류 시간(ms). 짧게 유지해야 연사가 답답하지 않다. */
-const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 300, descend: 185 };
+const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 300, allClear: 420, descend: 185 };
 
 /** 탄속(px/ms)과 최소 비행 시간. 가까운 표적도 순간이동처럼 보이지 않게 한다. */
 const SPEED = 2.6;
@@ -75,6 +78,7 @@ const baseView = (s: GameState): View => ({
   fresh: EMPTY,
   blast: null,
   combo: s.combo,
+  allClear: 0,
   banner: null,
 });
 
@@ -121,6 +125,7 @@ export function useGame() {
 
   /** 충격파를 매번 새로 그리게 하는 카운터. */
   const blastKey = useRef(0);
+  const allClearKey = useRef(0);
 
   /** 화면을 흔들 대상. 보드만 흔들어 HUD는 붙잡아 둔다. */
   const boardRef = useRef<SVGSVGElement | null>(null);
@@ -265,6 +270,16 @@ export function useGame() {
             patch({ tiles, dropping: EMPTY });
             break;
           }
+
+          case 'allclear':
+            playAllClear();
+            shake(SHAKE_FROM + 4);
+            patch({
+              allClear: ++allClearKey.current,
+              banner: '올클리어!',
+            });
+            await sleep(T.allClear);
+            break;
 
           case 'descend':
             playDescend();

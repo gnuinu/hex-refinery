@@ -91,6 +91,16 @@ describe('resolve applyShot', () => {
     expect(state.shotsFired).toBe(SHOTS_PER_DESCENT);
   });
 
+  it('보드의 모든 타일을 비우면 allclear phase가 발생한다', () => {
+    const tiles: Tile[] = [{ id: 1, color: 1, r: 0, c: 4 }];
+    const s = makeState({ tiles, current: 1, next: 1 });
+    const { state, phases } = applyShot(s, Math.PI / 2);
+
+    expect(phases.some((p) => p.kind === 'allclear')).toBe(true);
+    expect(state.tiles).toHaveLength(0);
+    expect(state.status).toBe('playing');
+  });
+
   it('DEATH_ROW 이상에 타일이 남으면 gameover 상태가 된다', () => {
     const tiles: Tile[] = [{ id: 1, color: 2, r: DEATH_ROW - 1, c: 4 }];
     const s = makeState({ tiles, current: 1, next: 2 });
