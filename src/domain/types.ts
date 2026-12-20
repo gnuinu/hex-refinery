@@ -77,6 +77,7 @@ export type Phase =
       gained: number;
     }
   | { kind: 'drop'; ids: number[]; gained: number }
+  | { kind: 'allclear' }
   | { kind: 'descend'; added: Tile[] }
   | { kind: 'gameover' }
   | { kind: 'miss' };
