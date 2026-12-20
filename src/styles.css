@@ -239,6 +239,40 @@ body {
   }
 }
 
+.aim-mark.match {
+  animation: none;
+  opacity: 0.95;
+}
+.aim-preview {
+  pointer-events: none;
+  animation: preview-pulse 900ms ease-in-out infinite;
+}
+@keyframes preview-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.allclear-veil {
+  pointer-events: none;
+  animation: allclear-flash 760ms ease-out forwards;
+}
+@keyframes allclear-flash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* ---------- 타일 ---------- */
 .slot {
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -773,6 +807,8 @@ body {
   .banner,
   .aim-line,
   .aim-mark,
+  .aim-preview,
+  .allclear-veil,
   .item-ring,
   .shock circle,
   .shock rect,
@@ -785,8 +821,9 @@ body {
     animation: none !important;
     transition: none !important;
   }
-  /* 애니메이션을 끄면 충격파가 화면에 남으므로 아예 감춘다. */
-  .shock {
+  /* 애니메이션을 끄면 충격파/플래시가 화면에 남으므로 아예 감춘다. */
+  .shock,
+  .allclear-veil {
     display: none;
   }
 }
