@@ -164,6 +164,11 @@ export function applyShot(state: GameState, angle: number): ShotResult {
         score += dropped;
         phases.push({ kind: 'drop', ids: [...ids], gained: dropped });
       }
+
+      // 5) 올클리어 — 보드의 모든 타일을 비웠다.
+      if (tiles.length === 0) {
+        phases.push({ kind: 'allclear' });
+      }
     }
   }
 

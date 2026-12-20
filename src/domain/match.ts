@@ -1,3 +1,4 @@
+import { MIN_MATCH } from '../config/balance';
 import { cellKey, neighbors } from './hex';
 import { buildOccupancy, tileAt, type Occupancy } from './board';
 import type { Cell, Tile } from './types';
@@ -31,4 +32,25 @@ export function findGroup(occ: Occupancy, start: Cell, parity: 0 | 1): Tile[] {
 
 export function findGroupInTiles(tiles: Tile[], start: Cell, parity: 0 | 1): Tile[] {
   return findGroup(buildOccupancy(tiles), start, parity);
+}
+
+/**
+ * 조준 착지 셀에 color 탄을 붙였을 때 함께 터질 기존 타일들을 반환한다.
+ * 연결 개수가 MIN_MATCH 미만이면 빈 배열. 원본 tiles는 변경하지 않는다.
+ */
+export function findMatchPreview(
+  tiles: Tile[],
+  cell: Cell,
+  color: number,
+  parity: 0 | 1,
+): Tile[] {
+  const occ = buildOccupancy(tiles);
+  const key = cellKey(cell);
+  if (occ.has(key)) return [];
+
+  const virtualId = -1;
+  occ.set(key, { id: virtualId, color, r: cell.r, c: cell.c });
+  const group = findGroup(occ, cell, parity);
+  if (group.length < MIN_MATCH) return [];
+  return group.filter((t) => t.id !== virtualId);
 }

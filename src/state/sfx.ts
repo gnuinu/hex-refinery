@@ -124,6 +124,13 @@ export function playDescend(): void {
   tone(160, 0.16, 'triangle', 0.05, 105);
 }
 
+export function playAllClear(): void {
+  tone(523.25, 0.14, 'triangle', 0.065, 587.33, 0);
+  tone(659.25, 0.16, 'triangle', 0.065, 783.99, 0.07);
+  tone(1046.5, 0.28, 'sine', 0.07, 1174.66, 0.15);
+  haptic([14, 24, 18, 24, 28]);
+}
+
 export function playGameOver(): void {
   tone(280, 0.22, 'triangle', 0.06, 180);
   tone(180, 0.32, 'sine', 0.06, 110, 0.12);

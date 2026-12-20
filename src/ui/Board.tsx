@@ -12,6 +12,7 @@ import {
 } from '../config/balance';
 import { COLORS, MARK, ORBS, orbStyle } from '../config/theme';
 import { cellCenter } from '../domain/hex';
+import { findMatchPreview } from '../domain/match';
 import { aimGuide } from '../domain/trajectory';
 import type { ItemKind, Tile } from '../domain/types';
 import type { View } from '../state/useGame';
@@ -159,6 +160,13 @@ const Defs = memo(function Defs() {
         <stop offset="55%" stopColor={COLORS.deathLine} stopOpacity={0} />
         <stop offset="100%" stopColor={COLORS.deathLine} stopOpacity={0.42} />
       </radialGradient>
+
+      {/* 올클리어 순간 보드 중앙에서 부드럽게 퍼지는 축하 광원. */}
+      <radialGradient id="allclear-glow" cx="50%" cy="46%" r="68%">
+        <stop offset="0%" stopColor="#ffd166" stopOpacity={0.34} />
+        <stop offset="55%" stopColor={COLORS.railLive} stopOpacity={0.18} />
+        <stop offset="100%" stopColor={COLORS.railLive} stopOpacity={0} />
+      </radialGradient>
     </defs>
   );
 });
@@ -284,6 +292,13 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
   const guide = useMemo(
     () => aimGuide(view.tiles, view.parity, angle, AIM_BOUNCES),
     [view.tiles, view.parity, angle],
+  );
+  const preview = useMemo(
+    () =>
+      !locked && guide.cell
+        ? findMatchPreview(view.tiles, guide.cell, view.current, view.parity)
+        : [],
+    [locked, guide.cell, view.tiles, view.current, view.parity],
   );
 
   // 키보드 조준. 눌린 동안 매 프레임 조금씩 돌려야 마우스와 같은 감각이 된다.
@@ -483,16 +498,32 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           />
           {landing && (
             <circle
-              className="aim-mark"
+              className={preview.length > 0 ? 'aim-mark match' : 'aim-mark'}
               cx={landing.x}
               cy={landing.y}
               r={ORB_R - 2}
-              fill="none"
+              fill={preview.length > 0 ? orbStyle(view.current).rim : 'none'}
+              fillOpacity={preview.length > 0 ? 0.16 : 0}
               stroke={orbStyle(view.current).rim}
-              strokeWidth={1.6}
-              strokeDasharray="4 4"
+              strokeWidth={preview.length > 0 ? 2.2 : 1.6}
+              strokeDasharray={preview.length > 0 ? undefined : '4 4'}
             />
           )}
+          {preview.map((t) => {
+            const p = cellCenter(t, view.parity);
+            return (
+              <circle
+                key={t.id}
+                className="aim-preview"
+                cx={p.x}
+                cy={p.y}
+                r={ORB_R + 0.8}
+                fill="none"
+                stroke={orbStyle(view.current).rim}
+                strokeWidth={2}
+              />
+            );
+          })}
         </g>
       )}
 
@@ -578,6 +609,20 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           height={BOARD_H}
           rx={10}
           fill="url(#danger-glow)"
+        />
+      )}
+
+      {/* 올클리어 전환 피드백 */}
+      {view.allClear > 0 && (
+        <rect
+          key={view.allClear}
+          className="allclear-veil"
+          x={0}
+          y={0}
+          width={BOARD_W}
+          height={BOARD_H}
+          rx={10}
+          fill="url(#allclear-glow)"
         />
       )}
     </svg>
