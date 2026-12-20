@@ -9,7 +9,7 @@ interface Props {
   onHelp: () => void;
 }
 
-const SHARE_TEXT = '같은 색 둘만 붙어도 터지는 버블 슈터';
+const SHARE_TEXT = '같은 색 둘만 붙어도 터지는 육각 버블 슈터';
 
 export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props) {
   const [toast, setToast] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: '버블 슈터', text: SHARE_TEXT, url });
+        await navigator.share({ title: 'Hex Refinery', text: SHARE_TEXT, url });
         return;
       } catch {
         // 사용자가 공유를 취소한 경우도 여기로 온다. 복사로 넘어가지 않고 끝낸다.
@@ -43,6 +43,20 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
   return (
     <div className="title">
       <div className="title-mark" aria-hidden="true">
+        <svg className="title-hex" viewBox="0 0 120 110">
+          <polygon
+            points="60,4 110,30 110,80 60,106 10,80 10,30"
+            fill="rgba(19, 34, 41, 0.72)"
+            stroke="rgba(127, 232, 210, 0.28)"
+            strokeWidth={1.5}
+          />
+          <polygon
+            points="60,11 103,34 103,76 60,99 17,76 17,34"
+            fill="none"
+            stroke="rgba(127, 232, 210, 0.1)"
+            strokeWidth={1}
+          />
+        </svg>
         <span className="title-orb o1" />
         <span className="title-orb o2" />
         <span className="title-orb o3" />
