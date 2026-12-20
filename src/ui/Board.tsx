@@ -63,9 +63,8 @@ interface Props {
 const DANGER_FROM = DEATH_ROW - 2;
 
 /**
- * 구체 하나. 원 세 장으로 만든다 —
- * 몸통(구면 그라디언트) · 광택 · 림라이트.
- * 필터(blur, drop-shadow)는 쓰지 않는다. 타일이 90개까지 늘어나므로
+ * 구체 하나. 다층 벡터 원·광택·내부 베벨로 입체감을 만든다.
+ * 필터(blur, drop-shadow)는 쓰지 않는다 — 타일이 90개까지 늘어나므로
  * 프레임마다 필터를 다시 계산하면 그게 곧 끊김이 된다.
  */
 function Orb({ color, r, item }: { color: number; r: number; item?: ItemKind }) {
@@ -73,8 +72,22 @@ function Orb({ color, r, item }: { color: number; r: number; item?: ItemKind }) 
   return (
     <>
       <circle r={r} fill={`url(#orb-${color})`} />
+      <circle r={r} fill="url(#orb-sheen)" />
       <circle r={r} fill="url(#orb-gloss)" />
-      <circle r={r} fill="none" stroke={s.rim} strokeWidth={1.3} strokeOpacity={0.55} />
+      {/* 상단 좌측의 얇은 반사광 타원. 유리·세라믹 코어 질감을 살린다. */}
+      <ellipse
+        cx={-r * 0.28}
+        cy={-r * 0.36}
+        rx={r * 0.28}
+        ry={r * 0.14}
+        transform={`rotate(-28 ${(-r * 0.28).toFixed(2)} ${(-r * 0.36).toFixed(2)})`}
+        fill="#FFFFFF"
+        fillOpacity={0.34}
+      />
+      {/* 내부 림 베벨 + 외부 콘택트 엣지 */}
+      <circle r={r - 1.15} fill="none" stroke="#FFFFFF" strokeWidth={0.7} strokeOpacity={0.18} />
+      <circle r={r} fill="none" stroke={s.deep} strokeWidth={1.15} strokeOpacity={0.58} />
+      <circle r={r - 0.35} fill="none" stroke={s.rim} strokeWidth={0.95} strokeOpacity={0.5} />
       {item !== undefined && (
         <g style={{ transform: `scale(${r / MARK_BASE_R})` }}>
           {/* 숨쉬듯 밝아지는 테두리. 아이템이 어디 있는지 한눈에 들어와야 한다. */}
@@ -85,12 +98,18 @@ function Orb({ color, r, item }: { color: number; r: number; item?: ItemKind }) 
             stroke={MARK.ring}
             strokeWidth={1.8}
           />
-          <circle r={MARK_BASE_R * 0.64} fill={MARK.plate} />
+          <circle
+            r={MARK_BASE_R * 0.66}
+            fill={MARK.plate}
+            stroke="#FFFFFF"
+            strokeOpacity={0.42}
+            strokeWidth={0.9}
+          />
           <path
             d={ITEM_PATH[item]}
             fill={MARK.glyph}
             stroke={MARK.glyphEdge}
-            strokeWidth={0.9}
+            strokeWidth={1}
             strokeLinejoin="round"
           />
         </g>
@@ -99,37 +118,74 @@ function Orb({ color, r, item }: { color: number; r: number; item?: ItemKind }) 
   );
 }
 
-/** 그라디언트 정의. 색마다 한 번씩만 만들고 모든 타일이 참조한다. */
+/** 그라디언트·패턴 정의. 색마다 한 번씩만 만들고 모든 타일이 참조한다. */
 const Defs = memo(function Defs() {
   return (
     <defs>
       {ORBS.map((o, i) =>
         i === 0 ? null : (
-          <radialGradient key={i} id={`orb-${i}`} cx="34%" cy="28%" r="76%">
+          <radialGradient key={i} id={`orb-${i}`} cx="33%" cy="27%" r="76%">
             <stop offset="0%" stopColor={o.light} />
-            <stop offset="52%" stopColor={o.base} />
-            <stop offset="100%" stopColor={o.deep} />
+            <stop offset="46%" stopColor={o.base} />
+            <stop offset="84%" stopColor={o.deep} />
+            <stop offset="100%" stopColor={o.base} stopOpacity={0.92} />
           </radialGradient>
         ),
       )}
 
-      {/* 위쪽에서 들어오는 빛. 모든 색이 공유한다. */}
-      <radialGradient id="orb-gloss" cx="33%" cy="22%" r="45%">
-        <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.5} />
-        <stop offset="55%" stopColor="#FFFFFF" stopOpacity={0.07} />
+      {/* 위쪽에서 들어오는 주 광원. 모든 색이 공유한다. */}
+      <radialGradient id="orb-gloss" cx="32%" cy="21%" r="48%">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.56} />
+        <stop offset="48%" stopColor="#FFFFFF" stopOpacity={0.1} />
         <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
       </radialGradient>
 
+      {/* 하단 반사광(bounce light). 바닥 빛을 받아 구슬 아래쪽이 은은히 살아난다. */}
+      <radialGradient id="orb-sheen" cx="56%" cy="84%" r="52%">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.22} />
+        <stop offset="55%" stopColor="#FFFFFF" stopOpacity={0.04} />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+      </radialGradient>
+
+      {/* 발사대 포신 금속 그라디언트 */}
       <linearGradient id="barrel" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#1B2E36" />
-        <stop offset="45%" stopColor="#3D5B66" />
-        <stop offset="100%" stopColor="#1B2E36" />
+        <stop offset="0%" stopColor="#122229" />
+        <stop offset="22%" stopColor="#2B444E" />
+        <stop offset="48%" stopColor="#587A86" />
+        <stop offset="76%" stopColor="#243A43" />
+        <stop offset="100%" stopColor="#0E1B20" />
       </linearGradient>
 
-      <radialGradient id="socket" cx="50%" cy="34%" r="70%">
-        <stop offset="0%" stopColor="#1D323B" />
-        <stop offset="100%" stopColor="#0B1418" />
+      {/* 발사구/NEXT 슬롯 베젤 금속 링 */}
+      <linearGradient id="bezel-ring" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#5C828F" />
+        <stop offset="45%" stopColor="#2A424C" />
+        <stop offset="100%" stopColor="#122027" />
+      </linearGradient>
+
+      <radialGradient id="socket" cx="50%" cy="32%" r="72%">
+        <stop offset="0%" stopColor="#213842" />
+        <stop offset="70%" stopColor="#0E1A20" />
+        <stop offset="100%" stopColor="#070E11" />
       </radialGradient>
+
+      {/* 상단 천장 레일 빔 */}
+      <linearGradient id="ceiling-rail" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#2C4A55" />
+        <stop offset="55%" stopColor="#172A32" />
+        <stop offset="100%" stopColor="#0D191E" />
+      </linearGradient>
+
+      {/* 은은한 육각 격자 배경 텍스처 */}
+      <pattern id="hex-grid" width="40" height="69.28" patternUnits="userSpaceOnUse">
+        <path
+          d="M20 0L40 11.55V34.64L20 46.19L0 34.64V11.55Z M40 34.64L60 46.19V69.28L40 80.83L20 69.28V46.19Z M0 34.64L20 46.19V69.28L0 80.83L-20 69.28V46.19Z"
+          fill="none"
+          stroke={COLORS.railLive}
+          strokeOpacity={0.045}
+          strokeWidth={0.9}
+        />
+      </pattern>
 
       {/*
         보드 바탕은 CSS가 아니라 SVG 안에 둔다.
@@ -137,13 +193,13 @@ const Defs = memo(function Defs() {
         배경을 CSS로 깔면 그 빈 자리까지 칠해져 위아래로 죽은 띠가 생긴다.
       */}
       <linearGradient id="board-bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#16272F" />
-        <stop offset="72%" stopColor={COLORS.bg} />
+        <stop offset="0%" stopColor="#182B34" />
+        <stop offset="52%" stopColor="#101D23" />
         <stop offset="100%" stopColor={COLORS.bg} />
       </linearGradient>
 
       <radialGradient id="board-glow" cx="50%" cy="0%" r="68%">
-        <stop offset="0%" stopColor={COLORS.railLive} stopOpacity={0.1} />
+        <stop offset="0%" stopColor={COLORS.railLive} stopOpacity={0.14} />
         <stop offset="100%" stopColor={COLORS.railLive} stopOpacity={0} />
       </radialGradient>
 
@@ -434,6 +490,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
   const flyingColor = view.flying ?? view.current;
   const danger = view.tiles.some((t) => t.r >= DANGER_FROM);
   const canSwap = !locked && view.current !== view.next;
+  const aimPoints = guide.path.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
     <svg
@@ -448,21 +505,25 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     >
       <Defs />
 
+      {/* 보드 바탕 + 육각 격자 텍스처 + 외곽 베젤 */}
       <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-bg)" />
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#hex-grid)" />
       <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-glow)" />
       <rect
-        x={0.5}
-        y={0.5}
-        width={BOARD_W - 1}
-        height={BOARD_H - 1}
-        rx={10}
+        x={0.75}
+        y={0.75}
+        width={BOARD_W - 1.5}
+        height={BOARD_H - 1.5}
+        rx={9.5}
         fill="none"
         stroke={COLORS.railLive}
-        strokeOpacity={0.07}
+        strokeOpacity={0.14}
+        strokeWidth={1}
       />
 
-      {/* 하강 게이지 — 천장이 얼마나 곧 내려올지 */}
-      <rect x={0} y={0} width={BOARD_W} height={4} fill={COLORS.rail} />
+      {/* 상단 천장 레일 + 하강 게이지 */}
+      <rect x={0} y={0} width={BOARD_W} height={6} fill="url(#ceiling-rail)" />
+      <rect x={0} y={0} width={BOARD_W} height={4} fill={COLORS.rail} fillOpacity={0.7} />
       <rect
         x={0}
         y={0}
@@ -472,42 +533,71 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
         className="gauge"
       />
 
-      {/* 사망선. 타일이 가까워지면 같이 붉게 뛴다. */}
-      <line
-        className={danger ? 'death-line danger' : 'death-line'}
-        x1={0}
-        y1={DEATH_Y}
-        x2={BOARD_W}
-        y2={DEATH_Y}
-        stroke={COLORS.deathLine}
-        strokeWidth={1.5}
-        strokeDasharray="6 5"
-      />
+      {/* 사망선 + 양 끝 기준 마커. 타일이 가까워지면 같이 붉게 뛴다. */}
+      <g className={danger ? 'death-line danger' : 'death-line'}>
+        <line
+          x1={0}
+          y1={DEATH_Y}
+          x2={BOARD_W}
+          y2={DEATH_Y}
+          stroke={COLORS.deathLine}
+          strokeWidth={1.4}
+          strokeDasharray="6 5"
+        />
+        <path d={`M0,${DEATH_Y - 4}L6,${DEATH_Y}L0,${DEATH_Y + 4}Z`} fill={COLORS.deathLine} />
+        <path
+          d={`M${BOARD_W},${DEATH_Y - 4}L${BOARD_W - 6},${DEATH_Y}L${BOARD_W},${DEATH_Y + 4}Z`}
+          fill={COLORS.deathLine}
+        />
+      </g>
 
       {/* 조준 보조선과 착지 예상 지점 */}
       {!locked && (
         <g className={aiming || fine ? 'aim aim-live' : 'aim'}>
           <polyline
-            className="aim-line"
-            points={guide.path.map((p) => `${p.x},${p.y}`).join(' ')}
+            className="aim-line-bg"
+            points={aimPoints}
             fill="none"
-            stroke={COLORS.aim}
+            stroke="#060E12"
+            strokeOpacity={0.45}
+            strokeWidth={4.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            className="aim-line"
+            points={aimPoints}
+            fill="none"
+            stroke={preview.length > 0 ? orbStyle(view.current).light : COLORS.aim}
             strokeWidth={2}
-            strokeDasharray="2 10"
+            strokeDasharray="2.5 9.5"
             strokeLinecap="round"
           />
           {landing && (
-            <circle
-              className={preview.length > 0 ? 'aim-mark match' : 'aim-mark'}
-              cx={landing.x}
-              cy={landing.y}
-              r={ORB_R - 2}
-              fill={preview.length > 0 ? orbStyle(view.current).rim : 'none'}
-              fillOpacity={preview.length > 0 ? 0.16 : 0}
-              stroke={orbStyle(view.current).rim}
-              strokeWidth={preview.length > 0 ? 2.2 : 1.6}
-              strokeDasharray={preview.length > 0 ? undefined : '4 4'}
-            />
+            <g>
+              {preview.length > 0 && (
+                <circle
+                  cx={landing.x}
+                  cy={landing.y}
+                  r={ORB_R + 1.5}
+                  fill="none"
+                  stroke={orbStyle(view.current).light}
+                  strokeOpacity={0.35}
+                  strokeWidth={1.2}
+                />
+              )}
+              <circle
+                className={preview.length > 0 ? 'aim-mark match' : 'aim-mark'}
+                cx={landing.x}
+                cy={landing.y}
+                r={ORB_R - 2}
+                fill={preview.length > 0 ? orbStyle(view.current).rim : 'none'}
+                fillOpacity={preview.length > 0 ? 0.18 : 0}
+                stroke={orbStyle(view.current).rim}
+                strokeWidth={preview.length > 0 ? 2.2 : 1.6}
+                strokeDasharray={preview.length > 0 ? undefined : '4 4'}
+              />
+            </g>
           )}
           {preview.map((t) => {
             const p = cellCenter(t, view.parity);
@@ -517,9 +607,9 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
                 className="aim-preview"
                 cx={p.x}
                 cy={p.y}
-                r={ORB_R + 0.8}
+                r={ORB_R + 1}
                 fill="none"
-                stroke={orbStyle(view.current).rim}
+                stroke={orbStyle(view.current).light}
                 strokeWidth={2}
               />
             );
@@ -553,15 +643,26 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
         )}
       </g>
 
-      {/* 발사구 */}
+      {/* 발사구 베이스 데크 + 런처 */}
       <g style={{ transform: `translate(${CANNON.x}px, ${CANNON.y}px)` }}>
+        {/* 하단 금속 가이드 아크 */}
+        <path
+          d="M-30,6 A30,30 0 0,1 30,6"
+          fill="none"
+          stroke={COLORS.railLive}
+          strokeOpacity={0.18}
+          strokeWidth={1.2}
+        />
         <g className="barrel" style={{ transform: `rotate(${90 - (angle * 180) / Math.PI}deg)` }}>
           {/* 반동은 회전과 섞이지 않도록 안쪽 노드에서 따로 움직인다. */}
           <g ref={barrelRef}>
-            <rect x={-4.5} y={-34} width={9} height={30} rx={4.5} fill="url(#barrel)" />
+            <rect x={-5.5} y={-35} width={11} height={31} rx={5} fill="url(#barrel)" stroke="#0B1418" strokeWidth={0.8} />
+            <rect x={-6.5} y={-36} width={13} height={5} rx={2} fill="url(#bezel-ring)" />
+            <line x1={0} y1={-31} x2={0} y2={-16} stroke={COLORS.railLive} strokeOpacity={0.55} strokeWidth={1.2} strokeLinecap="round" />
           </g>
         </g>
-        <circle r={17} fill="url(#socket)" stroke={COLORS.rail} strokeWidth={2} />
+        <circle r={20} fill="url(#bezel-ring)" stroke="#0A1317" strokeWidth={1} />
+        <circle r={17} fill="url(#socket)" stroke={COLORS.railLive} strokeOpacity={0.22} strokeWidth={1} />
         {!view.flying && !over && <Orb color={view.current} r={TILE_R - 4.5} />}
       </g>
 
@@ -575,18 +676,31 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
         role="button"
         aria-label="다음 탄과 교체"
       >
-        <circle className="next-hit" r={22} fill="transparent" />
+        <circle className="next-hit" r={23} fill="transparent" />
+        <circle className="next-bezel" r={17.5} fill="url(#bezel-ring)" stroke="#0A1317" strokeWidth={0.8} />
         <circle
           className="next-socket"
-          r={15}
+          r={14.5}
           fill="url(#socket)"
           stroke={COLORS.rail}
-          strokeWidth={1.5}
+          strokeWidth={1.2}
         />
-        <g opacity={0.9}>
-          <Orb color={view.next} r={11} />
+        <g opacity={0.95}>
+          <Orb color={view.next} r={10.8} />
         </g>
-        <text y={28} textAnchor="middle" fill={COLORS.textDim} fontSize={9} className="cap">
+        {canSwap && (
+          <path
+            className="swap-badge"
+            d="M16,-14 L22,-14 M19.5,-16.5 L22,-14 L19.5,-11.5 M22,-9 L16,-9 M18.5,-11.5 L16,-9 L18.5,-6.5"
+            fill="none"
+            stroke={COLORS.railLive}
+            strokeOpacity={0.75}
+            strokeWidth={1.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        <text y={29} textAnchor="middle" fill={COLORS.textDim} fontSize={8.5} className="cap">
           NEXT
         </text>
       </g>
