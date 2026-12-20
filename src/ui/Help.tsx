@@ -11,8 +11,8 @@ function Glyph({ kind }: { kind: 'bomb' | 'line' | 'color' }) {
   };
   return (
     <svg className="help-glyph" viewBox="-14 -14 28 28" aria-hidden="true">
-      <circle r="13" fill="rgba(255,255,255,0.08)" />
-      <path d={paths[kind]} fill="#fff" fillOpacity="0.92" />
+      <circle r="13" fill="rgba(19,34,41,0.9)" stroke="rgba(127,232,210,0.28)" strokeWidth="1" />
+      <path d={paths[kind]} fill="#fff" fillOpacity="0.95" />
     </svg>
   );
 }
@@ -83,8 +83,9 @@ export function Help({ onClose }: { onClose: () => void }) {
 
         <section className="help-block">
           <h3>조작</h3>
-          <p>화면을 눌러 조준하고 떼면 발사됩니다.</p>
-          <p>키보드는 ← → 로 조준, 스페이스 또는 엔터로 발사합니다.</p>
+          <p>화면을 눌러 조준하고 떼면 발사됩니다. 조준 중 같은 색 2개 이상이 이어지면 터질 구슬이 미리 표시됩니다.</p>
+          <p>키보드는 ← → 로 조준, 스페이스 또는 엔터로 발사, S/↑/↓ 로 탄 교체, Esc 로 일시정지 메뉴를 엽니다.</p>
+          <p>발사구 옆 NEXT 슬롯을 누르거나 클릭해도 현재 탄과 교체됩니다.</p>
         </section>
 
         <button className="btn btn-main sheet-close" onClick={onClose}>
