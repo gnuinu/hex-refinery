@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { COMBO_SHOW_FROM } from './config/balance';
 import { comboMultiplier } from './domain/score';
+import { useI18n } from './state/i18n';
 import { isMuted, setMuted, unlockSfx } from './state/sfx';
 import { useGame } from './state/useGame';
 import { Board } from './ui/Board';
 import { Help } from './ui/Help';
 import { Hud } from './ui/Hud';
+import { LangSwitch } from './ui/LangSwitch';
 import { Title } from './ui/Title';
 
 type Screen = 'title' | 'playing';
 
 export default function App() {
+  const { t } = useI18n();
   const { view, shoot, swap, reset, flightRef, boardRef, hasSession } = useGame();
   const [screen, setScreen] = useState<Screen>('title');
   const [help, setHelp] = useState(false);
@@ -103,35 +106,36 @@ export default function App() {
         )}
 
         {screen === 'playing' && menuOpen && view.status === 'playing' && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="일시정지 메뉴">
-            <p className="over-label">일시정지</p>
+          <div className="overlay" role="dialog" aria-modal="true" aria-label={t('menu.dialogLabel')}>
+            <p className="over-label">{t('menu.paused')}</p>
             <p className="over-score">{view.score.toLocaleString()}</p>
-            <p className="over-best">최고 {view.best.toLocaleString()}</p>
+            <p className="over-best">{t('menu.best', { score: view.best.toLocaleString() })}</p>
             <div className="over-menu">
               <button type="button" className="btn btn-main" onClick={() => setMenuOpen(false)}>
-                계속하기
+                {t('menu.resume')}
               </button>
               <button type="button" className="btn" onClick={startNew}>
-                다시 시작
+                {t('menu.restart')}
               </button>
               <button type="button" className="btn" onClick={goTitle}>
-                처음 화면
+                {t('menu.title')}
               </button>
             </div>
+            <LangSwitch />
           </div>
         )}
 
         {screen === 'playing' && view.status === 'over' && (
           <div className="overlay">
-            <p className="over-label">게임 종료</p>
+            <p className="over-label">{t('over.label')}</p>
             <p className="over-score">{view.score.toLocaleString()}</p>
-            <p className="over-best">최고 {view.best.toLocaleString()}</p>
+            <p className="over-best">{t('over.best', { score: view.best.toLocaleString() })}</p>
             <div className="over-menu">
               <button type="button" className="btn btn-main" onClick={startNew}>
-                다시 시작
+                {t('over.restart')}
               </button>
               <button type="button" className="btn" onClick={goTitle}>
-                처음 화면
+                {t('over.title')}
               </button>
             </div>
           </div>
@@ -140,11 +144,7 @@ export default function App() {
         {help && <Help onClose={() => setHelp(false)} />}
       </div>
 
-      {screen === 'playing' && (
-        <p className="hint">
-          누르거나 ← → 로 조준, 떼거나 스페이스로 발사 · NEXT 클릭 또는 S로 교체
-        </p>
-      )}
+      {screen === 'playing' && <p className="hint">{t('board.hint')}</p>}
     </main>
   );
 }

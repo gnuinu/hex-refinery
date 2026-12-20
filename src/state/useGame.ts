@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ITEM_NAME } from '../config/theme';
 import { cellCenter } from '../domain/hex';
 import { applyShot, createGame, swapAmmo } from '../domain/resolve';
 import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
+import { t, type MessageKey } from './i18n';
 import { loadBest, loadSession, saveBest, saveSession } from './persist';
 import {
   playAllClear,
@@ -15,6 +15,12 @@ import {
   playSwap,
   unlockSfx,
 } from './sfx';
+
+const ITEM_KEY: Record<ItemKind, MessageKey> = {
+  bomb: 'item.bomb',
+  line: 'item.line',
+  color: 'item.color',
+};
 
 /**
  * 빈 집합은 하나를 돌려 쓴다.
@@ -224,11 +230,12 @@ export function useGame() {
               score,
               combo: ph.combo,
               fresh: EMPTY,
-              banner: ph.count >= 4 ? `${ph.count}연결 +${ph.gained}` : null,
+              banner:
+                ph.count >= 4 ? t('banner.chain', { count: ph.count, gained: ph.gained }) : null,
             });
             await sleep(T.clear);
             const gone = new Set(ph.removed);
-            tiles = tiles.filter((t) => !gone.has(t.id));
+            tiles = tiles.filter((tile) => !gone.has(tile.id));
             patch({ tiles, clearing: EMPTY });
             await sleep(T.settle);
             break;
@@ -246,11 +253,14 @@ export function useGame() {
               score,
               fresh: EMPTY,
               // 지울 게 없는 아이템이 터지면 0점이다. '+0'은 고장난 것처럼 보이니 띄우지 않는다.
-              banner: ph.gained > 0 ? `${ITEM_NAME[ph.item]} +${ph.gained}` : null,
+              banner:
+                ph.gained > 0
+                  ? t('banner.item', { item: t(ITEM_KEY[ph.item]), gained: ph.gained })
+                  : null,
             });
             await sleep(T.item);
             const gone = new Set(ph.removed);
-            tiles = tiles.filter((t) => !gone.has(t.id));
+            tiles = tiles.filter((tile) => !gone.has(tile.id));
             patch({ tiles, blasting: EMPTY, blast: null });
             break;
           }
@@ -262,11 +272,11 @@ export function useGame() {
             patch({
               dropping: new Set(ph.ids),
               score,
-              banner: `낙하 ${ph.ids.length}개 +${ph.gained}`,
+              banner: t('banner.drop', { count: ph.ids.length, gained: ph.gained }),
             });
             await sleep(T.drop);
             const gone = new Set(ph.ids);
-            tiles = tiles.filter((t) => !gone.has(t.id));
+            tiles = tiles.filter((tile) => !gone.has(tile.id));
             patch({ tiles, dropping: EMPTY });
             break;
           }
@@ -276,7 +286,7 @@ export function useGame() {
             shake(SHAKE_FROM + 4);
             patch({
               allClear: ++allClearKey.current,
-              banner: '올클리어!',
+              banner: t('banner.allClear'),
             });
             await sleep(T.allClear);
             break;
@@ -284,8 +294,8 @@ export function useGame() {
           case 'descend':
             playDescend();
             parity = parity === 0 ? 1 : 0;
-            tiles = [...ph.added, ...tiles.map((t) => ({ ...t, r: t.r + 1 }))];
-            patch({ tiles, parity, fresh: new Set(ph.added.map((t) => t.id)) });
+            tiles = [...ph.added, ...tiles.map((tile) => ({ ...tile, r: tile.r + 1 }))];
+            patch({ tiles, parity, fresh: new Set(ph.added.map((tile) => tile.id)) });
             await sleep(T.descend);
             break;
 

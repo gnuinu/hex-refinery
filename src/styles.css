@@ -587,6 +587,52 @@ body {
   font-size: 13px;
   color: var(--dim);
 }
+
+/* ---------- 언어 선택 ---------- */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(12, 21, 25, 0.72);
+  border: 1px solid rgba(127, 232, 210, 0.2);
+}
+.lang-btn {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    background 130ms ease-out,
+    color 130ms ease-out,
+    transform 90ms ease-out;
+}
+.lang-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+.lang-btn:active {
+  transform: scale(0.95);
+}
+.lang-btn.active {
+  color: #04211f;
+  background: var(--live);
+}
+.lang-btn:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+
 /* ---------- 버튼 ---------- */
 .btn {
   font-family: var(--font-ui);
@@ -735,7 +781,7 @@ body {
   margin-top: 20px;
 }
 .title-foot {
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   font-size: 11px;
   color: var(--dim);
 }
