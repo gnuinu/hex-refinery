@@ -15,6 +15,7 @@ import { cellCenter } from '../domain/hex';
 import { findMatchPreview } from '../domain/match';
 import { aimGuide } from '../domain/trajectory';
 import type { ItemKind, Tile } from '../domain/types';
+import { useI18n } from '../state/i18n';
 import type { View } from '../state/useGame';
 
 const BOARD_H = CANNON.y + 46;
@@ -281,6 +282,7 @@ const TileLayer = memo(function TileLayer({
 });
 
 export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Props) {
+  const { t } = useI18n();
   const svgRef = boardRef;
   const barrelRef = useRef<SVGGElement>(null);
   const activePointerId = useRef<number | null>(null);
@@ -501,7 +503,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
       onPointerUp={handleUp}
       onPointerCancel={handleCancel}
       role="application"
-      aria-label="게임 보드"
+      aria-label={t('board.ariaLabel')}
     >
       <Defs />
 
@@ -599,11 +601,11 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
               />
             </g>
           )}
-          {preview.map((t) => {
-            const p = cellCenter(t, view.parity);
+          {preview.map((tile) => {
+            const p = cellCenter(tile, view.parity);
             return (
               <circle
-                key={t.id}
+                key={tile.id}
                 className="aim-preview"
                 cx={p.x}
                 cy={p.y}
@@ -674,7 +676,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
         onPointerUp={(e) => e.stopPropagation()}
         onPointerCancel={(e) => e.stopPropagation()}
         role="button"
-        aria-label="다음 탄과 교체"
+        aria-label={t('board.swapNext')}
       >
         <circle className="next-hit" r={23} fill="transparent" />
         <circle className="next-bezel" r={17.5} fill="url(#bezel-ring)" stroke="#0A1317" strokeWidth={0.8} />

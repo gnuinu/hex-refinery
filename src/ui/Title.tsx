@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useI18n } from '../state/i18n';
+import { LangSwitch } from './LangSwitch';
 
 interface Props {
   best: number;
@@ -9,9 +11,8 @@ interface Props {
   onHelp: () => void;
 }
 
-const SHARE_TEXT = '같은 색 둘만 붙어도 터지는 육각 버블 슈터';
-
 export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props) {
+  const { t } = useI18n();
   const [toast, setToast] = useState<string | null>(null);
 
   /**
@@ -20,10 +21,11 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
    */
   const share = async () => {
     const url = window.location.href;
+    const text = t('app.tagline');
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Hex Refinery', text: SHARE_TEXT, url });
+        await navigator.share({ title: t('app.title'), text, url });
         return;
       } catch {
         // 사용자가 공유를 취소한 경우도 여기로 온다. 복사로 넘어가지 않고 끝낸다.
@@ -33,9 +35,9 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
 
     try {
       await navigator.clipboard.writeText(url);
-      setToast('주소를 복사했습니다');
+      setToast(t('title.copied'));
     } catch {
-      setToast('주소를 복사하지 못했습니다');
+      setToast(t('title.copyFailed'));
     }
     window.setTimeout(() => setToast(null), 1800);
   };
@@ -62,29 +64,31 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
         <span className="title-orb o3" />
       </div>
 
-      <h1 className="title-name">Hex Refinery</h1>
-      <p className="title-sub">{SHARE_TEXT}</p>
+      <h1 className="title-name">{t('app.title')}</h1>
+      <p className="title-sub">{t('app.tagline')}</p>
 
-      {best > 0 && <p className="title-best">최고 {best.toLocaleString()}</p>}
+      {best > 0 && <p className="title-best">{t('title.best', { score: best.toLocaleString() })}</p>}
 
       <div className="title-menu">
         {hasSession && (
           <button className="btn btn-main" onClick={onContinue}>
-            이어하기
+            {t('title.continue')}
           </button>
         )}
         <button className={hasSession ? 'btn' : 'btn btn-main'} onClick={onNewGame}>
-          {hasSession ? '새 게임' : '게임 시작'}
+          {hasSession ? t('title.newGame') : t('title.start')}
         </button>
         <button className="btn" onClick={onHelp}>
-          게임 방법
+          {t('title.help')}
         </button>
         <button className="btn" onClick={share}>
-          공유하기
+          {t('title.share')}
         </button>
       </div>
 
-      <p className="title-foot">설치하면 인터넷 없이도 즐길 수 있습니다</p>
+      <LangSwitch />
+
+      <p className="title-foot">{t('app.installHint')}</p>
 
       {toast && <div className="toast">{toast}</div>}
     </div>
