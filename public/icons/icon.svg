@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#19303A"/>
+      <stop offset="58%" stop-color="#0C1519"/>
+      <stop offset="100%" stop-color="#070D10"/>
+    </radialGradient>
+    <linearGradient id="hex-bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7FE8D2" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#294049" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#102027" stop-opacity="0.95"/>
+    </linearGradient>
+    <radialGradient id="rose" cx="34%" cy="27%" r="76%">
+      <stop offset="0%" stop-color="#FF9BB0"/>
+      <stop offset="46%" stop-color="#FF4D74"/>
+      <stop offset="86%" stop-color="#A81840"/>
+      <stop offset="100%" stop-color="#FF4D74"/>
+    </radialGradient>
+    <radialGradient id="amber" cx="34%" cy="27%" r="76%">
+      <stop offset="0%" stop-color="#FFC978"/>
+      <stop offset="46%" stop-color="#FF9520"/>
+      <stop offset="86%" stop-color="#A85400"/>
+      <stop offset="100%" stop-color="#FF9520"/>
+    </radialGradient>
+    <radialGradient id="sky" cx="34%" cy="27%" r="76%">
+      <stop offset="0%" stop-color="#9BC7FF"/>
+      <stop offset="46%" stop-color="#3E93FF"/>
+      <stop offset="86%" stop-color="#15499C"/>
+      <stop offset="100%" stop-color="#3E93FF"/>
+    </radialGradient>
+    <radialGradient id="gloss" cx="32%" cy="21%" r="48%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <polygon points="256,42 442,149 442,363 256,470 70,363 70,149" fill="#0F1E25" fill-opacity="0.88" stroke="url(#hex-bezel)" stroke-width="10"/>
+  <polygon points="256,64 422,160 422,352 256,448 90,352 90,160" fill="none" stroke="#7FE8D2" stroke-opacity="0.16" stroke-width="2.5"/>
+
+  <g transform="translate(184 202)">
+    <circle r="76" fill="url(#rose)"/>
+    <circle r="76" fill="url(#gloss)"/>
+    <ellipse cx="-22" cy="-28" rx="22" ry="11" transform="rotate(-28 -22 -28)" fill="#FFFFFF" fill-opacity="0.38"/>
+    <circle r="74" fill="none" stroke="#FF89A3" stroke-opacity="0.55" stroke-width="4"/>
+  </g>
+  <g transform="translate(328 202)">
+    <circle r="76" fill="url(#amber)"/>
+    <circle r="76" fill="url(#gloss)"/>
+    <ellipse cx="-22" cy="-28" rx="22" ry="11" transform="rotate(-28 -22 -28)" fill="#FFFFFF" fill-opacity="0.38"/>
+    <circle r="74" fill="none" stroke="#FFBE68" stroke-opacity="0.55" stroke-width="4"/>
+  </g>
+  <g transform="translate(256 326)">
+    <circle r="76" fill="url(#sky)"/>
+    <circle r="76" fill="url(#gloss)"/>
+    <ellipse cx="-22" cy="-28" rx="22" ry="11" transform="rotate(-28 -22 -28)" fill="#FFFFFF" fill-opacity="0.38"/>
+    <circle r="74" fill="none" stroke="#86BAFF" stroke-opacity="0.55" stroke-width="4"/>
+  </g>
+</svg>
