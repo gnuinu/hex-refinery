@@ -78,8 +78,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid rgba(127, 232, 210, 0.22);
@@ -106,19 +106,18 @@ body {
   outline-offset: 2px;
 }
 .hud-label {
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 12px;
   color: var(--dim);
 }
 .hud-value {
   font-family: var(--font-num);
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .hud-value.dim {
-  font-size: 15px;
+  font-size: 18px;
   color: var(--dim);
 }
 /* 점수가 오를 때 살짝 튄다. 숫자가 조용히 바뀌면 얻은 줄도 모른다. */
@@ -145,6 +144,24 @@ body {
 }
 
 /* 바탕은 SVG 안에서 그린다 — Board.tsx의 board-bg 주석 참고. */
+.board-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+/* 파편과 떨어지는 구슬. 보드와 정확히 같은 자리에 겹친다. */
+.fx {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 100%;
+  max-width: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .board {
   height: 100%;
   max-height: 100%;
@@ -204,13 +221,49 @@ body {
   transform-origin: 0 0;
 }
 
-.gauge {
-  transition: width 200ms linear;
+.valve {
+  transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.lamp-hot {
+  animation: danger-line 700ms ease-in-out infinite;
+}
+.gauge-text {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+.cell-text {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 800;
+  user-select: none;
+}
+.cell-now {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cell-now 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes cell-now {
+  0% {
+    transform: scale(1.45);
+  }
+}
+.cancel-text {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #081014;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 .cap {
   font-family: var(--font-ui);
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   pointer-events: none;
   user-select: none;
 }
@@ -222,6 +275,9 @@ body {
 }
 .aim-live {
   opacity: 0.94;
+}
+.aim-off {
+  opacity: 0.1;
 }
 
 /* 점선이 표적 쪽으로 흘러가면 조준선이 살아 있는 것처럼 읽힌다. */
@@ -384,8 +440,25 @@ body {
   }
 }
 
-.orb.dropping {
-  animation: fall 300ms cubic-bezier(0.5, 0, 1, 0.5) forwards;
+/* 새 판은 위에서부터 한 줄씩 내려와 걸린다. */
+.orb.intro {
+  animation: intro 420ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--wait) backwards;
+}
+@keyframes intro {
+  from {
+    transform: translateY(-120px) scale(0.7);
+    opacity: 0;
+  }
+}
+
+/* 끝나면 붉은 선 쪽부터 구슬의 빛이 꺼진다. */
+.orb.cold {
+  animation: cold 360ms ease-out var(--wait) forwards;
+}
+@keyframes cold {
+  to {
+    opacity: 0.22;
+  }
 }
 
 @keyframes impact {
@@ -412,20 +485,6 @@ body {
   100% {
     transform: scale(0.14);
     filter: brightness(2.4);
-    opacity: 0;
-  }
-}
-
-@keyframes fall {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--drift, 0px), 280px) rotate(var(--spin, 0deg));
     opacity: 0;
   }
 }
@@ -464,7 +523,7 @@ body {
 
 .combo-pop {
   position: absolute;
-  top: 22%;
+  top: 52%;
   left: 50%;
   display: flex;
   flex-direction: column;
@@ -476,7 +535,7 @@ body {
 }
 .combo-count {
   font-family: var(--font-num);
-  font-size: 52px;
+  font-size: 44px;
   font-weight: 700;
   line-height: 0.9;
   color: #ffd166;
@@ -485,10 +544,8 @@ body {
     0 3px 0 rgba(0, 0, 0, 0.5);
 }
 .combo-word {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
   color: #ffe6b0;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
@@ -568,23 +625,64 @@ body {
   border-radius: 10px;
   backdrop-filter: blur(3px);
 }
+/* 구슬의 빛이 꺼지는 것을 본 다음 결과가 뜬다. 그 전에는 눌리지도 않는다. */
+.over {
+  outline: none;
+  overflow-y: auto;
+  animation: over-in 360ms ease-out 720ms backwards;
+}
+@keyframes over-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.over-record {
+  margin: 2px 0 14px;
+  padding: 5px 14px;
+  border-radius: 4px;
+  background: #ffd166;
+  color: #2b1c05;
+  font-size: 14px;
+  font-weight: 800;
+}
+.over-stats {
+  width: min(280px, 84%);
+  margin: 0 0 18px;
+}
+.over-stats div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(127, 232, 210, 0.14);
+  font-size: 14px;
+}
+.over-stats dt {
+  color: #a9bdc4;
+}
+.over-stats dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 700;
+}
 .over-label {
   margin: 0;
-  font-size: 11px;
-  letter-spacing: 0.3em;
+  font-size: 14px;
   color: var(--dim);
 }
 .over-score {
   margin: 0;
   font-family: var(--font-num);
-  font-size: 46px;
+  font-size: 56px;
   font-weight: 700;
   line-height: 1;
 }
 .over-best {
   margin: 0 0 14px;
   font-family: var(--font-num);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--dim);
 }
 
@@ -601,16 +699,15 @@ body {
 }
 .lang-btn {
   min-width: 44px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 10px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--dim);
   font-family: var(--font-num);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
   cursor: pointer;
   transition:
     background 130ms ease-out,
@@ -636,7 +733,7 @@ body {
 /* ---------- 버튼 ---------- */
 .btn {
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
@@ -668,6 +765,12 @@ body {
   border-color: transparent;
   box-shadow: 0 4px 16px rgba(127, 232, 210, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
+.btn-quiet {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: #a9bdc4;
+}
 .btn-main:hover {
   background: linear-gradient(180deg, #b5f8ea, #94f0de);
 }
@@ -679,19 +782,24 @@ body {
 }
 
 /* ---------- 시작 화면 ---------- */
+/* 위쪽은 비워 천장에 걸린 구슬을 그대로 보인다. */
 .title {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 6px;
-  padding: 20px;
+  padding: 20px 16px 16px;
   text-align: center;
-  background: rgba(10, 18, 22, 0.9);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 21, 25, 0) 34%,
+    rgba(12, 21, 25, 0.86) 48%,
+    rgb(12, 21, 25) 58%
+  );
   border-radius: 10px;
-  backdrop-filter: blur(4px);
   animation: fade-in 220ms ease-out;
 }
 
@@ -703,98 +811,56 @@ body {
   height: 44px;
   flex-shrink: 0;
   position: absolute;
-  top: 8px;
-  left: 8px;
-}
-
-.title-mark {
-  position: relative;
-  width: 112px;
-  height: 102px;
-  margin-bottom: 6px;
-}
-.title-hex {
-  position: absolute;
-  inset: -4px;
-  width: 120px;
-  height: 110px;
-  pointer-events: none;
-}
-.title-orb {
-  position: absolute;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  box-shadow:
-    inset -4px -6px 10px rgba(0, 0, 0, 0.38),
-    inset 1px 2px 3px rgba(255, 255, 255, 0.28),
-    0 6px 14px rgba(0, 0, 0, 0.4);
-  animation: title-bob 2.6s ease-in-out infinite;
-}
-.title-orb::after {
-  content: '';
-  position: absolute;
-  top: 7px;
-  left: 10px;
-  width: 15px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.42);
-  transform: rotate(-28deg);
-}
-.title-orb.o1 {
-  left: 8px;
-  top: 10px;
-  background: radial-gradient(circle at 34% 28%, #ff9bb0, #ff4d74 52%, #a81840);
-}
-.title-orb.o2 {
-  right: 8px;
-  top: 10px;
-  background: radial-gradient(circle at 34% 28%, #ffc978, #ff9520 52%, #a85400);
-  animation-delay: 0.25s;
-}
-.title-orb.o3 {
-  left: 33px;
-  bottom: 8px;
-  background: radial-gradient(circle at 34% 28%, #9bc7ff, #3e93ff 52%, #15499c);
-  animation-delay: 0.5s;
-}
-@keyframes title-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
+  top: 6px;
+  left: 6px;
+  border-radius: 12px;
+  background: rgba(8, 16, 20, 0.82);
 }
 
 .title-name {
   margin: 0;
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: clamp(38px, 11.5vw, 52px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
 .title-sub {
-  margin: 0;
-  font-size: 12px;
-  color: var(--dim);
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: #b9cbd1;
 }
 .title-best {
   margin: 4px 0 0;
   font-family: var(--font-num);
-  font-size: 13px;
+  font-size: 15px;
   color: #ffd166;
 }
 .title-menu {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  margin-top: 20px;
+  width: min(320px, 100%);
+  margin-top: 14px;
+}
+.title-menu .btn-main {
+  padding: 15px 30px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.title-row {
+  display: flex;
+  gap: 8px;
+}
+.title-row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px 6px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 .title-foot {
-  margin: 14px 0 0;
-  font-size: 11px;
+  margin: 8px 0 0;
+  font-size: 13px;
   color: var(--dim);
 }
 
@@ -807,7 +873,8 @@ body {
   border-radius: 999px;
   background: rgba(9, 16, 19, 0.94);
   box-shadow: 0 0 0 1px rgba(127, 232, 210, 0.2);
-  font-size: 12px;
+  font-size: 14px;
+  white-space: nowrap;
   animation: fade-in 160ms ease-out;
 }
 
@@ -848,15 +915,30 @@ body {
 }
 .help-block h3 {
   margin: 0 0 6px;
-  font-size: 11px;
-  letter-spacing: 0.2em;
+  font-size: 16px;
   color: var(--live);
 }
 .help-block p {
   margin: 0 0 7px;
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: 15px;
+  line-height: 1.6;
   color: #c8d8dd;
+}
+.help-rule {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.help-rule p {
+  margin: 0;
+}
+.help-art {
+  flex: none;
+  width: 118px;
+  padding: 6px 0;
+  border-radius: 10px;
+  background: #101d23;
 }
 .help-items {
   margin: 10px 0 0;
@@ -870,7 +952,7 @@ body {
   display: flex;
   align-items: center;
   gap: 11px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.5;
   color: #c8d8dd;
 }
@@ -887,9 +969,9 @@ body {
 .hint {
   margin: 0;
   text-align: center;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.4;
+  color: #93a9b1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -908,7 +990,10 @@ body {
   .hud-value.pop,
   .death-line.danger,
   .danger-veil,
-  .title-orb {
+  .valve,
+  .lamp-hot,
+  .cell-now,
+  .over {
     animation: none !important;
     transition: none !important;
   }
@@ -917,4 +1002,61 @@ body {
   .allclear-veil {
     display: none;
   }
+}
+
+/* ---------- 작은 화면 ---------- */
+@media (max-width: 379px) {
+  .help-rule {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-height: 640px) {
+  .title {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .title-name {
+    font-size: 34px;
+  }
+  .title-sub {
+    font-size: 14px;
+  }
+  .title-menu {
+    margin-top: 8px;
+  }
+  .title-menu .btn-main {
+    padding: 12px 30px;
+  }
+  .title-row .btn {
+    padding: 10px 6px;
+  }
+  .title .lang-switch {
+    margin-top: 8px;
+  }
+  .title-foot {
+    display: none;
+  }
+}
+/* 옆으로 눕힌 휴대폰. 보드를 가리더라도 버튼이 다 보이는 쪽이 낫다. */
+@media (max-height: 440px) {
+  .title {
+    background: rgba(12, 21, 25, 0.9);
+    overflow-y: auto;
+  }
+  .hint {
+    display: none;
+  }
+  .over {
+    justify-content: flex-start;
+    padding: 10px 0;
+  }
+}
+
+/* 낱말 중간에서 줄이 끊기지 않게 한다. 중국어는 띄어쓰기가 없어 keep-all이면 넘친다. */
+:lang(ko) {
+  word-break: keep-all;
+}
+:lang(ja) {
+  word-break: auto-phrase;
 }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AIM_BOUNCES,
   BOARD_W,
@@ -7,18 +7,23 @@ import {
   MAX_ANGLE,
   MIN_ANGLE,
   ROW_H,
-  SHOTS_PER_DESCENT,
   TILE_R,
 } from '../config/balance';
-import { COLORS, MARK, ORBS, orbStyle } from '../config/theme';
+import { COLORS, MACHINE, MARK, ORBS, orbStyle } from '../config/theme';
 import { cellCenter } from '../domain/hex';
 import { findMatchPreview } from '../domain/match';
 import { aimGuide } from '../domain/trajectory';
 import type { ItemKind, Tile } from '../domain/types';
+import type { Fx } from '../state/fx';
 import { useI18n } from '../state/i18n';
 import type { View } from '../state/useGame';
+import { ComboDeck, Housing, HOUSING_MIN } from './Machine';
 
 const BOARD_H = CANNON.y + 46;
+/** 손가락을 발사구 아래로 내려 떼면 쏘지 않는다. 조준을 물릴 유일한 방법이다. */
+const CANCEL_Y = CANNON.y + 28;
+/** 남는 세로 공간이 아주 커도 기계를 이 이상 늘리지 않는다. */
+const EXTRA_MAX = 300;
 const DEATH_Y = DEATH_ROW * ROW_H + TILE_R;
 
 /** 구체 반지름. 타일 반지름보다 살짝 작아야 사이에 틈이 생겨 개수가 읽힌다. */
@@ -55,7 +60,8 @@ interface Props {
   onShoot: (angle: number) => void;
   onSwap: () => void;
   flightRef: React.Ref<SVGGElement>;
-  boardRef: React.RefObject<SVGSVGElement | null>;
+  boardRef: React.RefObject<HTMLDivElement | null>;
+  fx: Fx;
   /** 시작 화면이나 설명/메뉴가 떠 있는 동안은 조준도 발사도 막는다. */
   paused: boolean;
 }
@@ -150,11 +156,11 @@ const Defs = memo(function Defs() {
 
       {/* 발사대 포신 금속 그라디언트 */}
       <linearGradient id="barrel" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#122229" />
-        <stop offset="22%" stopColor="#2B444E" />
-        <stop offset="48%" stopColor="#587A86" />
-        <stop offset="76%" stopColor="#243A43" />
-        <stop offset="100%" stopColor="#0E1B20" />
+        <stop offset="0%" stopColor={MACHINE.copperDark} />
+        <stop offset="30%" stopColor={MACHINE.copper} />
+        <stop offset="46%" stopColor={MACHINE.copperLight} />
+        <stop offset="70%" stopColor={MACHINE.copper} />
+        <stop offset="100%" stopColor={MACHINE.copperDark} />
       </linearGradient>
 
       {/* 발사구/NEXT 슬롯 베젤 금속 링 */}
@@ -170,11 +176,15 @@ const Defs = memo(function Defs() {
         <stop offset="100%" stopColor="#070E11" />
       </radialGradient>
 
-      {/* 상단 천장 레일 빔 */}
-      <linearGradient id="ceiling-rail" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#2C4A55" />
-        <stop offset="55%" stopColor="#172A32" />
-        <stop offset="100%" stopColor="#0D191E" />
+      {/* 천장 기계와 발사대 아래 판의 강철 */}
+      <linearGradient id="housing" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={MACHINE.steelDark} />
+        <stop offset="100%" stopColor={MACHINE.steel} />
+      </linearGradient>
+      <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={MACHINE.steelLight} />
+        <stop offset="18%" stopColor={MACHINE.steel} />
+        <stop offset="100%" stopColor={MACHINE.steelDark} />
       </linearGradient>
 
       {/* 은은한 육각 격자 배경 텍스처 */}
@@ -209,7 +219,7 @@ const Defs = memo(function Defs() {
         충격파나 떨어지는 타일이 보드 밖으로 삐져나가지 않게 잘라 낸다.
       */}
       <clipPath id="board-clip">
-        <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} />
+        <rect x={0} y={0} width={BOARD_W} height={BOARD_H} />
       </clipPath>
 
       {/* 가운데는 비우고 가장자리만 붉게 — 화면을 가리지 않으면서 위험만 알린다. */}
@@ -233,8 +243,9 @@ interface LayerProps {
   parity: 0 | 1;
   clearing: ReadonlySet<number>;
   blasting: ReadonlySet<number>;
-  dropping: ReadonlySet<number>;
   fresh: ReadonlySet<number>;
+  intro: boolean;
+  over: boolean;
 }
 
 /**
@@ -246,8 +257,9 @@ const TileLayer = memo(function TileLayer({
   parity,
   clearing,
   blasting,
-  dropping,
   fresh,
+  intro,
+  over,
 }: LayerProps) {
   return (
     <g>
@@ -257,20 +269,20 @@ const TileLayer = memo(function TileLayer({
           ? 'clearing'
           : blasting.has(t.id)
             ? 'blasting'
-            : dropping.has(t.id)
-              ? 'dropping'
-              : fresh.has(t.id)
-                ? 'fresh'
-                : '';
-        // 낙하가 일제히 수직으로 떨어지면 판박이로 보인다. id로 좌우 흔들림을 준다.
-        const drift = ((t.id * 37) % 23) - 11;
+            : over
+              ? 'cold'
+              : intro
+                ? 'intro'
+                : fresh.has(t.id)
+                  ? 'fresh'
+                  : '';
+        // 처음 깔릴 때는 위에서부터, 끝날 때는 아래에서부터 한 줄씩 번진다.
+        const wait = over ? (DEATH_ROW - t.r) * 45 : t.r * 55 + t.c * 14;
         return (
           <g key={t.id} className="slot" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
             <g
               className={`orb ${state}`}
-              style={
-                { '--drift': `${drift}px`, '--spin': `${drift * 3}deg` } as React.CSSProperties
-              }
+              style={{ '--wait': `${wait}ms` } as React.CSSProperties}
             >
               <Orb color={t.color} r={ORB_R} item={t.item} />
             </g>
@@ -281,13 +293,55 @@ const TileLayer = memo(function TileLayer({
   );
 });
 
-export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Props) {
+export function Board({ view, onShoot, onSwap, flightRef, boardRef, fx, paused }: Props) {
   const { t } = useI18n();
-  const svgRef = boardRef;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const barrelRef = useRef<SVGGElement>(null);
   const activePointerId = useRef<number | null>(null);
   const [angle, setAngle] = useState(Math.PI / 2);
   const [aiming, setAiming] = useState(false);
+  const [cancel, setCancel] = useState(false);
+
+  /**
+   * 보드의 가로세로 비는 정해져 있어 긴 휴대폰에서는 위아래가 비었다.
+   * 남는 만큼 뷰박스를 늘려 위에는 천장 기계, 아래에는 콤보 단계판을 그린다.
+   */
+  const [extra, setExtra] = useState(0);
+  useLayoutEffect(() => {
+    const host = boardRef.current;
+    const canvas = canvasRef.current;
+    const svg = svgRef.current;
+    if (!host || !canvas || !svg) return;
+    fx.attach(canvas);
+    const fit = () => {
+      const { clientWidth: w, clientHeight: h } = host;
+      if (w === 0 || h === 0) return;
+      const room = (h / w) * BOARD_W - BOARD_H - HOUSING_MIN;
+      setExtra(Math.round(Math.min(EXTRA_MAX, Math.max(0, room))));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    return () => {
+      ro.disconnect();
+      fx.attach(null);
+    };
+  }, [boardRef, fx]);
+
+  const housing = HOUSING_MIN + Math.round(extra * 0.42);
+  const deck = extra - Math.round(extra * 0.42);
+  const viewH = housing + BOARD_H + deck;
+
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const fit = () => fx.resize(svg.clientWidth, svg.clientHeight, housing, BOARD_H + deck);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, [fx, housing, deck]);
 
   /**
    * 마우스가 달린 기기인지. PC에서는 누르지 않아도 조준이 따라다녀야 하고
@@ -303,7 +357,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
 
   const toAngle = useCallback((clientX: number, clientY: number) => {
     const el = svgRef.current;
-    if (!el) return Math.PI / 2;
+    if (!el) return { angle: Math.PI / 2, below: false };
     let x: number;
     let y: number;
     const ctm = el.getScreenCTM?.();
@@ -317,11 +371,13 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     } else {
       const box = el.getBoundingClientRect();
       x = ((clientX - box.left) / box.width) * BOARD_W;
-      y = ((clientY - box.top) / box.height) * BOARD_H;
+      y = ((clientY - box.top) / box.height) * viewH - housing;
     }
-    const a = Math.atan2(CANNON.y - y, x - CANNON.x);
-    return Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a));
-  }, []);
+    // 발사구보다 아래를 가리키면 각도가 음수로 돌아 왼쪽 아래가 오른쪽 끝으로 붙는다.
+    // 높이를 0에서 막으면 가리킨 쪽 끝으로 붙는다.
+    const a = Math.atan2(Math.max(0, CANNON.y - y), x - CANNON.x);
+    return { angle: Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, a)), below: y > CANCEL_Y };
+  }, [housing, viewH]);
 
   /**
    * 포인터 이벤트는 화면 주사율보다 촘촘히 들어온다(120Hz 이상도 흔하다).
@@ -400,7 +456,9 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) return;
       if (activePointerId.current !== null && e.pointerId !== activePointerId.current) return;
-      queueAngle(toAngle(e.clientX, e.clientY));
+      const at = toAngle(e.clientX, e.clientY);
+      queueAngle(at.angle);
+      if (activePointerId.current !== null) setCancel(at.below);
     };
     window.addEventListener('pointermove', onMove);
     return () => window.removeEventListener('pointermove', onMove);
@@ -425,6 +483,9 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
 
     const onDown = (e: KeyboardEvent) => {
       if (lockedRef.current) return;
+      // 키보드로 버튼을 고른 상태라면 스페이스와 엔터는 그 버튼의 것이다.
+      const onButton = document.activeElement?.matches('button:focus-visible') ?? false;
+      if (onButton && (e.key === ' ' || e.key === 'Enter')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         if (held.has(e.key)) return;
@@ -463,8 +524,10 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     if (activePointerId.current !== null) return;
     activePointerId.current = e.pointerId;
     svgRef.current?.setPointerCapture?.(e.pointerId);
+    const at = toAngle(e.clientX, e.clientY);
     setAiming(true);
-    queueAngle(toAngle(e.clientX, e.clientY));
+    setCancel(at.below);
+    queueAngle(at.angle);
   };
 
   const handleUp = (e: React.PointerEvent) => {
@@ -472,13 +535,16 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     if (activePointerId.current !== e.pointerId) return;
     activePointerId.current = null;
     setAiming(false);
-    fire(toAngle(e.clientX, e.clientY));
+    setCancel(false);
+    const at = toAngle(e.clientX, e.clientY);
+    if (!at.below) fire(at.angle);
   };
 
   const handleCancel = (e: React.PointerEvent) => {
     if (activePointerId.current !== e.pointerId) return;
     activePointerId.current = null;
     setAiming(false);
+    setCancel(false);
   };
 
   const handleSwapPointer = (e: React.PointerEvent) => {
@@ -487,7 +553,6 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
     onSwap();
   };
 
-  const gaugeRatio = (view.shotsFired % SHOTS_PER_DESCENT) / SHOTS_PER_DESCENT;
   const landing = guide.cell ? cellCenter(guide.cell, view.parity) : null;
   const flyingColor = view.flying ?? view.current;
   const danger = view.tiles.some((t) => t.r >= DANGER_FROM);
@@ -495,10 +560,12 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
   const aimPoints = guide.path.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
+    <div className="board-wrap" ref={boardRef}>
     <svg
       ref={svgRef}
       className={`board${locked ? ' locked' : ''}`}
-      viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
+      viewBox={`0 ${-housing} ${BOARD_W} ${viewH}`}
+      style={{ aspectRatio: `${BOARD_W} / ${viewH}` }}
       onPointerDown={handleDown}
       onPointerUp={handleUp}
       onPointerCancel={handleCancel}
@@ -508,32 +575,13 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
       <Defs />
 
       {/* 보드 바탕 + 육각 격자 텍스처 + 외곽 베젤 */}
-      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-bg)" />
-      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#hex-grid)" />
-      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} rx={10} fill="url(#board-glow)" />
-      <rect
-        x={0.75}
-        y={0.75}
-        width={BOARD_W - 1.5}
-        height={BOARD_H - 1.5}
-        rx={9.5}
-        fill="none"
-        stroke={COLORS.railLive}
-        strokeOpacity={0.14}
-        strokeWidth={1}
-      />
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="url(#board-bg)" />
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="url(#hex-grid)" />
+      <rect x={0} y={0} width={BOARD_W} height={BOARD_H} fill="url(#board-glow)" />
 
-      {/* 상단 천장 레일 + 하강 게이지 */}
-      <rect x={0} y={0} width={BOARD_W} height={6} fill="url(#ceiling-rail)" />
-      <rect x={0} y={0} width={BOARD_W} height={4} fill={COLORS.rail} fillOpacity={0.7} />
-      <rect
-        x={0}
-        y={0}
-        width={BOARD_W * gaugeRatio}
-        height={4}
-        fill={COLORS.railLive}
-        className="gauge"
-      />
+      {/* 천장 기계와 콤보 단계판 */}
+      <Housing height={housing} fired={view.shotsFired} />
+      <ComboDeck top={BOARD_H} height={deck} combo={view.combo} />
 
       {/* 사망선 + 양 끝 기준 마커. 타일이 가까워지면 같이 붉게 뛴다. */}
       <g className={danger ? 'death-line danger' : 'death-line'}>
@@ -555,7 +603,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
 
       {/* 조준 보조선과 착지 예상 지점 */}
       {!locked && (
-        <g className={aiming || fine ? 'aim aim-live' : 'aim'}>
+        <g className={cancel ? 'aim aim-off' : aiming || fine ? 'aim aim-live' : 'aim'}>
           <polyline
             className="aim-line-bg"
             points={aimPoints}
@@ -625,8 +673,9 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           parity={view.parity}
           clearing={view.clearing}
           blasting={view.blasting}
-          dropping={view.dropping}
           fresh={view.fresh}
+          intro={view.intro}
+          over={over}
         />
 
         {/* 아이템이 터진 자리의 충격파. key를 바꿔 애니메이션을 매번 처음부터 돌린다. */}
@@ -660,7 +709,7 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           <g ref={barrelRef}>
             <rect x={-5.5} y={-35} width={11} height={31} rx={5} fill="url(#barrel)" stroke="#0B1418" strokeWidth={0.8} />
             <rect x={-6.5} y={-36} width={13} height={5} rx={2} fill="url(#bezel-ring)" />
-            <line x1={0} y1={-31} x2={0} y2={-16} stroke={COLORS.railLive} strokeOpacity={0.55} strokeWidth={1.2} strokeLinecap="round" />
+            <line x1={0} y1={-31} x2={0} y2={-16} stroke={orbStyle(view.current).light} strokeOpacity={0.9} strokeWidth={1.6} strokeLinecap="round" />
           </g>
         </g>
         <circle r={20} fill="url(#bezel-ring)" stroke="#0A1317" strokeWidth={1} />
@@ -693,16 +742,15 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
         {canSwap && (
           <path
             className="swap-badge"
-            d="M16,-14 L22,-14 M19.5,-16.5 L22,-14 L19.5,-11.5 M22,-9 L16,-9 M18.5,-11.5 L16,-9 L18.5,-6.5"
+            d="M-33,-5 L-24,-5 M-27.5,-8.5 L-24,-5 L-27.5,-1.5 M-24,5 L-33,5 M-29.5,1.5 L-33,5 L-29.5,8.5"
             fill="none"
             stroke={COLORS.railLive}
-            strokeOpacity={0.75}
-            strokeWidth={1.25}
+            strokeWidth={1.7}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         )}
-        <text y={29} textAnchor="middle" fill={COLORS.textDim} fontSize={8.5} className="cap">
+        <text y={31} textAnchor="middle" fill={COLORS.textDim} fontSize={10.5} className="cap">
           NEXT
         </text>
       </g>
@@ -723,7 +771,6 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           y={0}
           width={BOARD_W}
           height={BOARD_H}
-          rx={10}
           fill="url(#danger-glow)"
         />
       )}
@@ -737,10 +784,17 @@ export function Board({ view, onShoot, onSwap, flightRef, boardRef, paused }: Pr
           y={0}
           width={BOARD_W}
           height={BOARD_H}
-          rx={10}
           fill="url(#allclear-glow)"
         />
       )}
+
+      {cancel && (
+        <text x={BOARD_W / 2} y={CANNON.y - 58} textAnchor="middle" className="cancel-text" fill={COLORS.text}>
+          {t('board.cancel')}
+        </text>
+      )}
     </svg>
+    <canvas ref={canvasRef} className="fx" aria-hidden="true" />
+    </div>
   );
 }

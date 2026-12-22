@@ -76,6 +76,34 @@ function tone(
   osc.stop(t0 + duration + 0.02);
 }
 
+/** 유리가 깨지는 짧은 소리. 음만으로는 구슬이 아니라 버튼처럼 들린다. */
+let noiseBuffer: AudioBuffer | null = null;
+function crackle(duration: number, freq: number, gain: number, delay = 0): void {
+  if (muted) return;
+  const ac = getContext();
+  if (!ac) return;
+  if (!noiseBuffer) {
+    noiseBuffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.4), ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const t0 = ac.currentTime + delay;
+  const src = ac.createBufferSource();
+  const band = ac.createBiquadFilter();
+  const amp = ac.createGain();
+  src.buffer = noiseBuffer;
+  band.type = 'bandpass';
+  band.frequency.value = freq;
+  band.Q.value = 2.4;
+  amp.gain.setValueAtTime(gain, t0);
+  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  src.connect(band);
+  band.connect(amp);
+  amp.connect(ac.destination);
+  src.start(t0, Math.random() * 0.1);
+  src.stop(t0 + duration + 0.02);
+}
+
 function haptic(pattern: number | number[]): void {
   if (muted) return;
   try {
@@ -92,8 +120,14 @@ export function unlockSfx(): void {
 }
 
 export function playShoot(): void {
-  tone(320, 0.08, 'triangle', 0.055, 520);
+  tone(150, 0.09, 'sine', 0.09, 70);
+  tone(320, 0.08, 'triangle', 0.045, 520);
   haptic(8);
+}
+
+/** 구슬이 붙는 '톡'. 못 터뜨린 발에도 소리가 있어야 맞았다는 걸 안다. */
+export function playLand(): void {
+  tone(620, 0.045, 'sine', 0.04, 380);
 }
 
 export function playSwap(): void {
@@ -101,15 +135,21 @@ export function playSwap(): void {
   haptic(6);
 }
 
-export function playClear(combo: number): void {
+export function playClear(combo: number, count = 2): void {
   const base = 360 + Math.min(combo, 8) * 38;
   tone(base, 0.12, 'sine', 0.065, base * 1.32);
-  tone(base * 1.5, 0.1, 'triangle', 0.035, base * 1.7, 0.035);
+  // 터진 개수만큼 음이 계단처럼 올라간다. 여섯 음이면 충분히 길게 들린다.
+  const notes = Math.min(count, 6);
+  for (let i = 1; i < notes + 1; i++) {
+    tone(base * (1 + i * 0.25), 0.09, 'triangle', 0.032, undefined, i * 0.032);
+    crackle(0.07, 2600 + i * 420, 0.05, i * 0.032);
+  }
   haptic(12);
 }
 
 export function playItem(): void {
-  tone(260, 0.22, 'sawtooth', 0.055, 85);
+  tone(260, 0.22, 'sawtooth', 0.045, 85);
+  crackle(0.3, 900, 0.16);
   tone(520, 0.16, 'triangle', 0.045, 190, 0.03);
   haptic([16, 20, 20]);
 }
@@ -117,11 +157,16 @@ export function playItem(): void {
 export function playDrop(count: number): void {
   const boost = Math.min(count, 10) * 16;
   tone(440 + boost, 0.14, 'sine', 0.05, 220);
+  // 바닥에 닿아 튀는 소리. 떨어지는 데 걸리는 시간만큼 늦춘다.
+  for (let i = 0; i < Math.min(count, 5); i++) {
+    tone(300 + ((i * 67) % 180), 0.06, 'triangle', 0.035, 180, 0.42 + i * 0.05);
+  }
   haptic(10);
 }
 
 export function playDescend(): void {
-  tone(160, 0.16, 'triangle', 0.05, 105);
+  tone(120, 0.2, 'triangle', 0.07, 70);
+  crackle(0.12, 480, 0.09);
 }
 
 export function playAllClear(): void {

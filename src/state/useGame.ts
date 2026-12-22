@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { COLORS } from '../config/theme';
 import { cellCenter } from '../domain/hex';
 import { applyShot, createGame, swapAmmo } from '../domain/resolve';
 import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
+import { createFx } from './fx';
 import { t, type MessageKey } from './i18n';
-import { loadBest, loadSession, saveBest, saveSession } from './persist';
+import {
+  loadBest,
+  loadRun,
+  loadSession,
+  newRun,
+  saveBest,
+  saveRun,
+  saveSession,
+  type RunStats,
+} from './persist';
 import {
   playAllClear,
   playClear,
@@ -11,6 +22,7 @@ import {
   playDrop,
   playGameOver,
   playItem,
+  playLand,
   playShoot,
   playSwap,
   unlockSfx,
@@ -47,7 +59,6 @@ export interface View {
   clearing: ReadonlySet<number>;
   /** 아이템 폭발로 사라지는 중인 타일. 소멸과 다른 연출을 준다. */
   blasting: ReadonlySet<number>;
-  dropping: ReadonlySet<number>;
   fresh: ReadonlySet<number>;
   /** 아이템이 터진 자리의 충격파. key가 바뀌면 애니메이션이 다시 돈다. */
   blast: { x: number; y: number; item: ItemKind; key: number } | null;
@@ -56,10 +67,13 @@ export interface View {
   /** 올클리어 플래시 트리거. 값이 바뀔 때마다 애니메이션을 다시 돈다. */
   allClear: number;
   banner: string | null;
+  /** 새 판이 막 깔렸는가. 구슬이 위에서 차례로 내려오는 연출에만 쓴다. */
+  intro: boolean;
+  run: RunStats;
 }
 
 /** 단계별 체류 시간(ms). 짧게 유지해야 연사가 답답하지 않다. */
-const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 300, allClear: 420, descend: 185 };
+const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 150, allClear: 420, descend: 185 };
 
 /** 탄속(px/ms)과 최소 비행 시간. 가까운 표적도 순간이동처럼 보이지 않게 한다. */
 const SPEED = 2.6;
@@ -68,7 +82,7 @@ const MIN_TRAVEL = 90;
 /** 이 개수부터 화면이 흔들린다. 두 개짜리 소멸까지 흔들면 멀미가 난다. */
 const SHAKE_FROM = 4;
 
-const baseView = (s: GameState): View => ({
+const baseView = (s: GameState, run: RunStats, intro = false): View => ({
   tiles: s.tiles,
   parity: s.rowParity,
   score: s.score,
@@ -80,13 +94,43 @@ const baseView = (s: GameState): View => ({
   flying: null,
   clearing: EMPTY,
   blasting: EMPTY,
-  dropping: EMPTY,
   fresh: EMPTY,
   blast: null,
   combo: s.combo,
   allClear: 0,
   banner: null,
+  intro,
+  run,
 });
+
+/** 여러 구슬의 가운데. 점수 글자를 띄울 자리다. */
+function centroid(tiles: Tile[], parity: 0 | 1): Point {
+  let x = 0;
+  let y = 0;
+  for (const tile of tiles) {
+    const p = cellCenter(tile, parity);
+    x += p.x;
+    y += p.y;
+  }
+  const n = Math.max(1, tiles.length);
+  return { x: x / n, y: y / n };
+}
+
+/** 이번 발의 결과를 판 기록에 더한다. */
+function tally(run: RunStats, phases: Phase[]): RunStats {
+  const out = { ...run };
+  for (const ph of phases) {
+    if (ph.kind === 'clear') {
+      out.popped += ph.removed.length;
+      out.maxCombo = Math.max(out.maxCombo, ph.combo);
+    } else if (ph.kind === 'item') {
+      out.popped += ph.removed.length;
+    } else if (ph.kind === 'drop') {
+      out.maxDrop = Math.max(out.maxDrop, ph.ids.length);
+    }
+  }
+  return out;
+}
 
 /** 꺾인 경로의 구간 길이와 총 길이. */
 function segments(path: Point[]): { total: number; lens: number[] } {
@@ -122,7 +166,10 @@ export function useGame() {
     restored.current ?? createGame(Date.now() >>> 0, loadBest()),
   );
   const logical = useRef<GameState>(initial.current);
-  const [view, setView] = useState<View>(() => baseView(initial.current));
+  const run = useRef<RunStats>(
+    restored.current ? loadRun(restored.current.best) : newRun(initial.current.best),
+  );
+  const [view, setView] = useState<View>(() => baseView(initial.current, run.current));
   const [busy, setBusy] = useState(false);
   const token = useRef(0);
 
@@ -134,7 +181,10 @@ export function useGame() {
   const allClearKey = useRef(0);
 
   /** 화면을 흔들 대상. 보드만 흔들어 HUD는 붙잡아 둔다. */
-  const boardRef = useRef<SVGSVGElement | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  /** 파편과 떨어지는 구슬. 게임 진행과 따로 움직인다. */
+  const [fx] = useState(createFx);
 
   /**
    * 화면 흔들기. state를 거치지 않고 노드에 직접 애니메이션을 건다 —
@@ -189,13 +239,15 @@ export function useGame() {
         const step = () => {
           if (my !== token.current) return resolve();
           const k = Math.min(1, (performance.now() - t0) / dur);
-          place(pointAt(path, lens, k * total));
+          const at = pointAt(path, lens, k * total);
+          place(at);
+          fx.trail(at, color);
           if (k < 1) requestAnimationFrame(step);
           else resolve();
         };
         requestAnimationFrame(step);
       }),
-    [patch, place],
+    [fx, patch, place],
   );
 
   const replay = useCallback(
@@ -203,6 +255,7 @@ export function useGame() {
       let tiles = from.tiles;
       let parity = from.rowParity;
       let score = from.score;
+      patch({ intro: false });
 
       for (const ph of phases) {
         if (my !== token.current) return;
@@ -215,6 +268,7 @@ export function useGame() {
             // 탄을 감추는 것과 타일을 놓는 것이 같은 커밋이어야 한다.
             // 나누면 그 사이 한 프레임 동안 아무것도 없는 자리가 보인다.
             tiles = [...tiles, ph.tile];
+            playLand();
             patch({ tiles, fresh: new Set([ph.tile.id]), flying: null });
             await sleep(T.attach);
             break;
@@ -223,18 +277,19 @@ export function useGame() {
           // 배너에 +380이 떠 있는데 HUD가 아직 0이면 그 시차가 그대로 보인다.
           case 'clear': {
             score += ph.gained;
-            playClear(ph.combo);
+            playClear(ph.combo, ph.count);
             if (ph.count >= SHAKE_FROM) shake(ph.count);
+            const gone = new Set(ph.removed);
+            const popped = tiles.filter((tile) => gone.has(tile.id));
+            for (const tile of popped) fx.pop(cellCenter(tile, parity), tile.color, Math.min(3, ph.count / 3));
+            fx.label(centroid(popped, parity), `+${ph.gained}`, Math.min(34, 19 + ph.count * 1.6));
             patch({
               clearing: new Set(ph.removed),
               score,
               combo: ph.combo,
               fresh: EMPTY,
-              banner:
-                ph.count >= 4 ? t('banner.chain', { count: ph.count, gained: ph.gained }) : null,
             });
             await sleep(T.clear);
-            const gone = new Set(ph.removed);
             tiles = tiles.filter((tile) => !gone.has(tile.id));
             patch({ tiles, clearing: EMPTY });
             await sleep(T.settle);
@@ -247,19 +302,21 @@ export function useGame() {
             // 아이템은 몇 개를 지웠든 한 번은 흔든다. 터졌다는 사실 자체가 사건이다.
             shake(Math.max(SHAKE_FROM, ph.removed.length));
             const at = cellCenter(ph.origin, parity);
+            const gone = new Set(ph.removed);
+            for (const tile of tiles) {
+              if (gone.has(tile.id)) fx.pop(cellCenter(tile, parity), tile.color, 1.6);
+            }
+            // 지울 게 없는 아이템이 터지면 0점이다. '+0'은 고장난 것처럼 보이니 띄우지 않는다.
+            if (ph.gained > 0) {
+              fx.label(at, t('banner.item', { item: t(ITEM_KEY[ph.item]), gained: ph.gained }), 23, '#FFFFFF');
+            }
             patch({
               blasting: new Set(ph.removed),
               blast: { x: at.x, y: at.y, item: ph.item, key: ++blastKey.current },
               score,
               fresh: EMPTY,
-              // 지울 게 없는 아이템이 터지면 0점이다. '+0'은 고장난 것처럼 보이니 띄우지 않는다.
-              banner:
-                ph.gained > 0
-                  ? t('banner.item', { item: t(ITEM_KEY[ph.item]), gained: ph.gained })
-                  : null,
             });
             await sleep(T.item);
-            const gone = new Set(ph.removed);
             tiles = tiles.filter((tile) => !gone.has(tile.id));
             patch({ tiles, blasting: EMPTY, blast: null });
             break;
@@ -269,15 +326,20 @@ export function useGame() {
             score += ph.gained;
             playDrop(ph.ids.length);
             if (ph.ids.length >= SHAKE_FROM) shake(ph.ids.length);
-            patch({
-              dropping: new Set(ph.ids),
-              score,
-              banner: t('banner.drop', { count: ph.ids.length, gained: ph.gained }),
-            });
-            await sleep(T.drop);
             const gone = new Set(ph.ids);
+            const loose = tiles.filter((tile) => gone.has(tile.id));
             tiles = tiles.filter((tile) => !gone.has(tile.id));
-            patch({ tiles, dropping: EMPTY });
+            // 떨어지는 구슬은 캔버스가 넘겨받는다. 바닥에서 튀는 동안에도 다음 발을 쏠 수 있다.
+            fx.drop(loose.map((tile) => ({ at: cellCenter(tile, parity), color: tile.color })));
+            const mid = centroid(loose, parity);
+            fx.label(
+              { x: mid.x, y: mid.y + 34 },
+              t('banner.drop', { count: ph.ids.length, gained: ph.gained }),
+              Math.min(30, 19 + ph.ids.length),
+              COLORS.aim,
+            );
+            patch({ tiles, score });
+            await sleep(T.drop);
             break;
           }
 
@@ -323,9 +385,10 @@ export function useGame() {
         fresh: EMPTY,
         blast: null,
         banner: null,
+        run: run.current,
       });
     },
-    [patch, shake, travel],
+    [fx, patch, shake, travel],
   );
 
   /**
@@ -349,6 +412,7 @@ export function useGame() {
       playShoot();
       const { state: to, phases } = applyShot(from, angle);
       logical.current = to;
+      run.current = tally(run.current, phases);
       busyRef.current = true;
       setBusy(true);
       const my = ++token.current;
@@ -358,6 +422,7 @@ export function useGame() {
       busyRef.current = false;
       setBusy(false);
       saveSession(to);
+      saveRun(run.current);
       saveBest(to.best);
 
       const q = queued.current;
@@ -389,15 +454,18 @@ export function useGame() {
     busyRef.current = false;
     const fresh = createGame(Date.now() >>> 0, logical.current.best);
     logical.current = fresh;
-    setView(baseView(fresh));
+    run.current = newRun(fresh.best);
+    fx.clear();
+    setView(baseView(fresh, run.current, true));
     setBusy(false);
     saveSession(fresh);
-  }, []);
+    saveRun(run.current);
+  }, [fx]);
 
   useEffect(() => {
     saveSession(logical.current);
   }, []);
 
   const hasSession = view.status === 'playing' && view.shotsFired > 0;
-  return { view, busy, shoot, swap, reset, flightRef, boardRef, hasSession };
+  return { view, busy, shoot, swap, reset, flightRef, boardRef, fx, hasSession };
 }

@@ -18,6 +18,20 @@ export const COLORS = {
   aim: '#9FF3E2',
 } as const;
 
+/** 천장 배관과 콤보 단계판의 색. 구슬 여섯 색과 헷갈리지 않게 구리와 강철만 쓴다. */
+export const MACHINE = {
+  ink: '#081014',
+  steelLight: '#3B5560',
+  steel: '#22363F',
+  steelDark: '#111F26',
+  copperLight: '#F0B68C',
+  copper: '#B87048',
+  copperDark: '#5A301D',
+  lampOn: '#FFD166',
+  lampHot: '#FF7A5C',
+  lampOff: '#1A2B33',
+} as const;
+
 export interface OrbStyle {
   /** 구체 중심의 하이라이트 쪽 색. */
   light: string;

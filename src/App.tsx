@@ -5,6 +5,7 @@ import { useI18n } from './state/i18n';
 import { isMuted, setMuted, unlockSfx } from './state/sfx';
 import { useGame } from './state/useGame';
 import { Board } from './ui/Board';
+import { GameOver } from './ui/GameOver';
 import { Help } from './ui/Help';
 import { Hud } from './ui/Hud';
 import { LangSwitch } from './ui/LangSwitch';
@@ -14,11 +15,12 @@ type Screen = 'title' | 'playing';
 
 export default function App() {
   const { t } = useI18n();
-  const { view, shoot, swap, reset, flightRef, boardRef, hasSession } = useGame();
+  const { view, shoot, swap, reset, flightRef, boardRef, fx, hasSession } = useGame();
   const [screen, setScreen] = useState<Screen>('title');
   const [help, setHelp] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [muted, setMutedState] = useState(() => isMuted());
+  const [fine] = useState(() => window.matchMedia?.('(pointer: fine)').matches ?? false);
 
   const startNew = () => {
     unlockSfx();
@@ -74,6 +76,7 @@ export default function App() {
           onSwap={swap}
           flightRef={flightRef}
           boardRef={boardRef}
+          fx={fx}
           paused={paused}
         />
 
@@ -81,7 +84,7 @@ export default function App() {
         {!paused && view.combo >= COMBO_SHOW_FROM && (
           <div className="combo-pop" key={view.combo}>
             <span className="combo-count">{view.combo}</span>
-            <span className="combo-word">COMBO</span>
+            <span className="combo-word">{t('hud.combo')}</span>
             <span className="combo-mult">×{comboMultiplier(view.combo)}</span>
           </div>
         )}
@@ -126,25 +129,13 @@ export default function App() {
         )}
 
         {screen === 'playing' && view.status === 'over' && (
-          <div className="overlay">
-            <p className="over-label">{t('over.label')}</p>
-            <p className="over-score">{view.score.toLocaleString()}</p>
-            <p className="over-best">{t('over.best', { score: view.best.toLocaleString() })}</p>
-            <div className="over-menu">
-              <button type="button" className="btn btn-main" onClick={startNew}>
-                {t('over.restart')}
-              </button>
-              <button type="button" className="btn" onClick={goTitle}>
-                {t('over.title')}
-              </button>
-            </div>
-          </div>
+          <GameOver view={view} onRestart={startNew} onTitle={goTitle} />
         )}
 
         {help && <Help onClose={() => setHelp(false)} />}
       </div>
 
-      {screen === 'playing' && <p className="hint">{t('board.hint')}</p>}
+      {screen === 'playing' && <p className="hint">{t(fine ? 'board.hint' : 'board.hintTouch')}</p>}
     </main>
   );
 }

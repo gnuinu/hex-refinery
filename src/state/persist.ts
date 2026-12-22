@@ -8,6 +8,7 @@ import type { GameState } from '../domain/types';
  */
 const KEY_SESSION = 'refinery.session.v3';
 const KEY_BEST = 'refinery.best.v1';
+const KEY_RUN = 'refinery.run.v1';
 
 export function loadBest(): number {
   try {
@@ -47,6 +48,42 @@ export function saveSession(state: GameState): void {
     } else {
       localStorage.removeItem(KEY_SESSION);
     }
+  } catch {
+    /* noop */
+  }
+}
+
+/** 한 판의 기록. 끝났을 때 보여 주기만 하고 규칙에는 쓰지 않으므로 GameState 밖에 둔다. */
+export interface RunStats {
+  /** 판을 시작할 때의 최고 점수. 이걸 넘으면 새 기록이다. */
+  startBest: number;
+  popped: number;
+  maxCombo: number;
+  maxDrop: number;
+}
+
+export const newRun = (startBest: number): RunStats => ({
+  startBest,
+  popped: 0,
+  maxCombo: 0,
+  maxDrop: 0,
+});
+
+export function loadRun(fallbackBest: number): RunStats {
+  try {
+    const run = JSON.parse(localStorage.getItem(KEY_RUN) ?? 'null') as RunStats | null;
+    const ok =
+      run !== null &&
+      [run.startBest, run.popped, run.maxCombo, run.maxDrop].every((n) => Number.isFinite(n));
+    return ok ? run : newRun(fallbackBest);
+  } catch {
+    return newRun(fallbackBest);
+  }
+}
+
+export function saveRun(run: RunStats): void {
+  try {
+    localStorage.setItem(KEY_RUN, JSON.stringify(run));
   } catch {
     /* noop */
   }

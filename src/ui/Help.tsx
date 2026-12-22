@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { orbStyle } from '../config/theme';
 import { COMBO_MULT, MIN_MATCH, SHOTS_PER_DESCENT } from '../config/balance';
 import { useI18n } from '../state/i18n';
 
@@ -13,6 +14,52 @@ function Glyph({ kind }: { kind: 'bomb' | 'line' | 'color' }) {
     <svg className="help-glyph" viewBox="-14 -14 28 28" aria-hidden="true">
       <circle r="13" fill="rgba(19,34,41,0.9)" stroke="rgba(127,232,210,0.28)" strokeWidth="1" />
       <path d={paths[kind]} fill="#fff" fillOpacity="0.95" />
+    </svg>
+  );
+}
+
+/** 규칙 그림에 쓰는 납작한 구슬. */
+function Dot({ x, y, color, faded }: { x: number; y: number; color: number; faded?: boolean }) {
+  const s = orbStyle(color);
+  return (
+    <g transform={`translate(${x} ${y})`} opacity={faded ? 0.28 : 1}>
+      <circle r={9.4} fill={s.base} stroke={s.deep} strokeWidth={1.2} />
+      <ellipse cx={-2.8} cy={-3.8} rx={2.8} ry={1.5} transform="rotate(-28 -2.8 -3.8)" fill="#fff" fillOpacity={0.5} />
+    </g>
+  );
+}
+
+const ARROW = 'M0,-8V8M-4.5,3.5L0,8L4.5,3.5';
+
+/** 같은 색 둘이 붙어 터지는 그림. */
+function MatchArt() {
+  const glow = orbStyle(1).light;
+  return (
+    <svg className="help-art" viewBox="0 0 120 74" aria-hidden="true">
+      <Dot x={30} y={14} color={5} />
+      <Dot x={50} y={14} color={1} />
+      <Dot x={70} y={14} color={3} />
+      <Dot x={90} y={14} color={3} />
+      <Dot x={60} y={31.3} color={1} />
+      <circle cx={50} cy={14} r={11.6} fill="none" stroke={glow} strokeWidth={1.8} />
+      <circle cx={60} cy={31.3} r={11.6} fill="none" stroke={glow} strokeWidth={1.8} />
+      <path d={ARROW} transform="translate(60 57) rotate(180)" fill="none" stroke={glow} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 위가 끊긴 덩어리가 떨어지는 그림. */
+function DropArt() {
+  return (
+    <svg className="help-art" viewBox="0 0 120 74" aria-hidden="true">
+      <Dot x={30} y={14} color={5} />
+      <Dot x={90} y={14} color={3} />
+      <Dot x={50} y={14} color={1} faded />
+      <Dot x={70} y={14} color={1} faded />
+      <Dot x={50} y={42} color={2} />
+      <Dot x={70} y={42} color={6} />
+      <path d={ARROW} transform="translate(50 63)" fill="none" stroke="#9FF3E2" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={ARROW} transform="translate(70 63)" fill="none" stroke="#9FF3E2" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -37,16 +84,22 @@ export function Help({ onClose }: { onClose: () => void }) {
 
         <section className="help-block">
           <h3>{t('help.basic.heading')}</h3>
+          <div className="help-rule">
+          <MatchArt />
           <p>
             {t('help.basic.p1a')}
             <b>{t('help.basic.p1b', { min: MIN_MATCH })}</b>
             {t('help.basic.p1c')}
           </p>
+          </div>
+          <div className="help-rule">
+          <DropArt />
           <p>
             {t('help.basic.p2a')}
             <b>{t('help.basic.p2b')}</b>
             {t('help.basic.p2c')}
           </p>
+          </div>
           <p>{t('help.basic.p3', { descent: SHOTS_PER_DESCENT })}</p>
         </section>
 
@@ -85,6 +138,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           <p>{t('help.controls.p1')}</p>
           <p>{t('help.controls.p2')}</p>
           <p>{t('help.controls.p3')}</p>
+          <p>{t('help.controls.p4')}</p>
         </section>
 
         <button className="btn btn-main sheet-close" onClick={onClose}>

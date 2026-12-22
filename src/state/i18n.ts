@@ -39,7 +39,10 @@ const ko = {
 
   'board.ariaLabel': '게임 보드',
   'board.swapNext': '다음 탄과 교체',
-  'board.hint': '누르거나 ← → 로 조준, 떼거나 스페이스로 발사 · NEXT 클릭 또는 S로 교체',
+  'board.hint': '마우스로 조준하고 클릭해 발사 · NEXT나 S로 구슬 교체',
+  'board.hintTouch': '누른 채 조준하고 떼면 발사 · NEXT를 눌러 구슬 교체',
+  'board.cancel': '떼면 발사하지 않습니다',
+  'deck.combo': '콤보 배율',
 
   'menu.dialogLabel': '일시정지 메뉴',
   'menu.paused': '일시정지',
@@ -52,10 +55,16 @@ const ko = {
   'over.best': '최고 {score}',
   'over.restart': '다시 시작',
   'over.title': '처음 화면',
+  'over.record': '새 최고 기록',
+  'over.popped': '터뜨린 구슬',
+  'over.maxCombo': '최대 콤보',
+  'over.maxDrop': '한 번에 떨어뜨린 구슬',
+  'over.share': '점수 공유',
+  'over.copied': '점수와 주소를 복사했습니다',
+  'over.shareText': 'Hex Refinery에서 {score}점을 냈습니다',
 
-  'banner.chain': '{count}연결 +{gained}',
   'banner.item': '{item} +{gained}',
-  'banner.drop': '낙하 {count}개 +{gained}',
+  'banner.drop': '{count}개 낙하 +{gained}',
   'banner.allClear': '올클리어!',
 
   'item.bomb': '폭탄',
@@ -84,6 +93,7 @@ const ko = {
   'help.controls.p1': '화면을 눌러 조준하고 떼면 발사됩니다. 조준 중 같은 색 2개 이상이 이어지면 터질 구슬이 미리 표시됩니다.',
   'help.controls.p2': '키보드는 ← → 로 조준, 스페이스 또는 엔터로 발사, S/↑/↓ 로 탄 교체, Esc 로 일시정지 메뉴를 엽니다.',
   'help.controls.p3': '발사구 옆 NEXT 슬롯을 누르거나 클릭해도 현재 탄과 교체됩니다.',
+  'help.controls.p4': '조준을 물리려면 손가락을 발사구 아래로 내린 뒤 떼면 됩니다.',
 
   'error.title': '일시적인 오류가 발생했어요',
   'error.body': '페이지를 새로고침해 주세요. 문제가 계속되면 저장된 진행을 초기화할 수 있습니다.',
@@ -95,7 +105,7 @@ export type MessageKey = keyof typeof ko;
 
 const en: Record<MessageKey, string> = {
   'app.title': 'Hex Refinery',
-  'app.tagline': 'Hex bubble shooter — match just 2 to pop',
+  'app.tagline': 'Pop hex bubbles, two at a time',
   'app.installHint': 'Install to play offline anytime',
   'lang.ariaLabel': 'Language',
 
@@ -120,7 +130,10 @@ const en: Record<MessageKey, string> = {
 
   'board.ariaLabel': 'Game board',
   'board.swapNext': 'Swap with next orb',
-  'board.hint': 'Drag or ← → to aim, release or Space to shoot · Tap NEXT or S to swap',
+  'board.hint': 'Move the mouse to aim, click to shoot · NEXT or S swaps orbs',
+  'board.hintTouch': 'Hold to aim, let go to shoot · tap NEXT to swap',
+  'board.cancel': 'Let go to cancel',
+  'deck.combo': 'Combo multiplier',
 
   'menu.dialogLabel': 'Pause menu',
   'menu.paused': 'Paused',
@@ -133,8 +146,14 @@ const en: Record<MessageKey, string> = {
   'over.best': 'Best {score}',
   'over.restart': 'Play Again',
   'over.title': 'Title Screen',
+  'over.record': 'New best score',
+  'over.popped': 'Orbs popped',
+  'over.maxCombo': 'Longest combo',
+  'over.maxDrop': 'Biggest drop',
+  'over.share': 'Share score',
+  'over.copied': 'Score and link copied',
+  'over.shareText': 'I scored {score} in Hex Refinery',
 
-  'banner.chain': '{count}-Chain +{gained}',
   'banner.item': '{item} +{gained}',
   'banner.drop': 'Drop {count} +{gained}',
   'banner.allClear': 'All Clear!',
@@ -165,6 +184,7 @@ const en: Record<MessageKey, string> = {
   'help.controls.p1': 'Aim by dragging or moving the pointer and release to fire. Potential matches of 2+ are highlighted while aiming.',
   'help.controls.p2': 'Keyboard: ← → to aim, Space/Enter to fire, S/↑/↓ to swap orbs, Esc to toggle pause menu.',
   'help.controls.p3': 'Tap or click the NEXT slot beside the launcher to swap the current orb.',
+  'help.controls.p4': 'To cancel a shot, slide below the launcher before letting go.',
 
   'error.title': 'Something went wrong',
   'error.body': 'Please reload the page. If the issue persists, you can clear saved progress.',
@@ -199,7 +219,10 @@ const ja: Record<MessageKey, string> = {
 
   'board.ariaLabel': 'ゲームボード',
   'board.swapNext': '次の弾と入れ替え',
-  'board.hint': 'ドラッグまたは ← → で照準、離すか Space で発射 · NEXT / S で入替',
+  'board.hint': 'マウスで照準、クリックで発射 · NEXT か S で入れ替え',
+  'board.hintTouch': '押して照準、離して発射 · NEXT をタップで入れ替え',
+  'board.cancel': '離すと発射しません',
+  'deck.combo': 'コンボ倍率',
 
   'menu.dialogLabel': '一時停止メニュー',
   'menu.paused': '一時停止',
@@ -212,8 +235,14 @@ const ja: Record<MessageKey, string> = {
   'over.best': 'ベスト {score}',
   'over.restart': 'もう一度',
   'over.title': 'タイトルへ',
+  'over.record': 'ベスト更新',
+  'over.popped': '消した玉',
+  'over.maxCombo': '最大コンボ',
+  'over.maxDrop': '一度に落とした玉',
+  'over.share': 'スコアを共有',
+  'over.copied': 'スコアとURLをコピーしました',
+  'over.shareText': 'Hex Refinery で {score} 点を出しました',
 
-  'banner.chain': '{count}連鎖 +{gained}',
   'banner.item': '{item} +{gained}',
   'banner.drop': '落下 {count}個 +{gained}',
   'banner.allClear': 'オールクリア！',
@@ -244,6 +273,7 @@ const ja: Record<MessageKey, string> = {
   'help.controls.p1': '押して照準、離して発射します。照準中に同じ色が2個以上つながる場合、消える玉をプレビュー表示します。',
   'help.controls.p2': 'キーボード: ← → で照準、Space/Enter で発射、S/↑/↓ で弾入替、Esc でメニュー。',
   'help.controls.p3': 'ランチャー横の NEXT スロットをタップ/クリックしても入れ替えできます。',
+  'help.controls.p4': '発射をやめたいときは、指をランチャーの下まで下げて離します。',
 
   'error.title': '一時的なエラーが発生しました',
   'error.body': 'ページを再読み込みしてください。続く場合は保存データを初期化できます。',
@@ -278,7 +308,10 @@ const zh: Record<MessageKey, string> = {
 
   'board.ariaLabel': '游戏棋盘',
   'board.swapNext': '切换下一颗球',
-  'board.hint': '拖动或 ← → 瞄准，松开或空格发射 · 点击 NEXT 或按 S 切换',
+  'board.hint': '移动鼠标瞄准，点击发射 · NEXT 或 S 切换',
+  'board.hintTouch': '按住瞄准，松开发射 · 点 NEXT 切换',
+  'board.cancel': '松开则不发射',
+  'deck.combo': '连击倍率',
 
   'menu.dialogLabel': '暂停菜单',
   'menu.paused': '已暂停',
@@ -291,8 +324,14 @@ const zh: Record<MessageKey, string> = {
   'over.best': '最高 {score}',
   'over.restart': '再来一局',
   'over.title': '返回标题',
+  'over.record': '新纪录',
+  'over.popped': '消除球数',
+  'over.maxCombo': '最长连击',
+  'over.maxDrop': '单次最多掉落',
+  'over.share': '分享分数',
+  'over.copied': '已复制分数和链接',
+  'over.shareText': '我在 Hex Refinery 得了 {score} 分',
 
-  'banner.chain': '{count}连消 +{gained}',
   'banner.item': '{item} +{gained}',
   'banner.drop': '掉落 {count}个 +{gained}',
   'banner.allClear': '全清！',
@@ -322,6 +361,7 @@ const zh: Record<MessageKey, string> = {
   'help.controls.p1': '按住拖动瞄准，松开发射。瞄准时若可消除 2 个及以上同色球会高亮预览。',
   'help.controls.p2': '键盘：← → 瞄准，空格/回车发射，S/↑/↓ 切换球，Esc 打开菜单。',
   'help.controls.p3': '点击发射器旁的 NEXT 槽位也可切换当前球。',
+  'help.controls.p4': '想取消发射，把手指滑到发射器下方再松开。',
 
   'error.title': '发生临时错误',
   'error.body': '请刷新页面。如果问题持续，可以清除已保存进度后刷新。',

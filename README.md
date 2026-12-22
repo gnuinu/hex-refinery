@@ -3,7 +3,7 @@
 육각 격자 버블 슈터. 같은 색 둘만 붙어도 터진다.
 **오프라인 전용 PWA — 네트워크 호출이 한 줄도 없다.**
 
-▶ **[플레이하기](https://gnuinu.github.io/hex-refinery/)**
+▶ **[플레이하기](https://www.gnuinu.com/hex-refinery/)**
 
 <p align="center">
   <img src="docs/title.png" alt="시작 화면" width="300">
@@ -42,7 +42,7 @@ React 19 · TypeScript · Vite · vite-plugin-pwa.
 ## 콤보
 
 연속으로 터뜨릴수록 그 발의 점수 **전체**에 배율이 붙는다 (`COMBO_MULT`, 최대 ×3).
-한 발이라도 헛치면 0으로 돌아간다. 2콤보부터 화면 가운데에 크게 뜬다.
+한 발이라도 헛치면 0으로 돌아간다. 2콤보부터 화면 가운데에 크게 뜨고, 아래 단계판에 지금 배율까지 불이 들어온다.
 
 ## 조작
 
@@ -63,7 +63,13 @@ React 19 · TypeScript · Vite · vite-plugin-pwa.
 - **인게임 메뉴 & 음소거** — 플레이 중 우측 상단 버튼으로 효과음/햅틱 음소거 토글(`localStorage` 저장) 및 일시정지 메뉴(계속하기/다시 시작/처음 화면)를 열 수 있다
 - **이어하기** — 진행 중인 판이 `localStorage`에 통째로 저장된다. 창을 닫아도 그대로 이어진다
 
-연출은 소소하게 여섯을 넣었다. 조준 시 착지 위치에서 같은 색이 2개 이상 붙어 터질 구슬을 미리 표시하고, 넷 이상 터지면 보드가 흔들리고, 쏠 때 포신이 뒤로 밀렸다 돌아오고, 점수가 오를 때 숫자가 튀고, 보드를 모두 비우면 올클리어 플래시·효과음·배너가 뜨고, 사망선이 코앞이면 가장자리가 붉게 뛴다.
+- **천장 기계와 콤보 단계판** — 보드의 비가 정해져 있어 긴 휴대폰에서는 위아래가 비었다. 그만큼 뷰박스를 늘려
+  위에는 하강까지 남은 발 수를 켜는 램프와 배관을, 아래에는 지금 배율을 켜는 단계판을 그린다 (`ui/Machine.tsx`)
+- **조준 물리기** — 발사구 아래로 내린 뒤 떼면 쏘지 않는다
+- **결과 화면** — 새 기록 여부, 터뜨린 구슬, 최대 콤보, 한 번에 떨어뜨린 구슬을 보여 주고 점수를 공유한다
+
+조준하면 터질 구슬을 미리 표시하고, 터지면 파편과 점수가 그 자리에서 튄다. 끊긴 덩어리는 바닥까지 떨어져 튀는데,
+이 움직임은 캔버스(`state/fx.ts`)가 따로 그려서 그동안에도 다음 발을 쏠 수 있다.
 `prefers-reduced-motion`을 켜면 전부 멈춘다.
 
 ---
@@ -94,7 +100,7 @@ npx vite build --config vite.single.config.ts   # → dist-single/index.html
 ## 배포
 
 GitHub Pages에 올린다. `main`에 푸시하면 `.github/workflows/deploy.yml`이
-빌드해서 게시하고, 주소는 `https://gnuinu.github.io/hex-refinery/`다.
+빌드해서 게시하고, 주소는 `https://www.gnuinu.com/hex-refinery/`다.
 
 처음 한 번은 저장소 **Settings → Pages → Source**를 `GitHub Actions`로 바꿔야 한다.
 이걸 안 하면 워크플로가 마지막 `deploy` 단계에서 실패한다.

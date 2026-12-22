@@ -1,4 +1,4 @@
-import { COMBO_SHOW_FROM, SHOTS_PER_DESCENT } from '../config/balance';
+import { COMBO_SHOW_FROM } from '../config/balance';
 import { useI18n } from '../state/i18n';
 import type { View } from '../state/useGame';
 
@@ -11,7 +11,6 @@ interface Props {
 
 export function Hud({ view, muted, onToggleMute, onOpenMenu }: Props) {
   const { t } = useI18n();
-  const until = SHOTS_PER_DESCENT - (view.shotsFired % SHOTS_PER_DESCENT);
   const combo = view.combo >= COMBO_SHOW_FROM ? view.combo : 0;
 
   return (
@@ -36,10 +35,6 @@ export function Hud({ view, muted, onToggleMute, onOpenMenu }: Props) {
           <span className="hud-label">{t('hud.best')}</span>
           <span className="hud-value dim">{view.best.toLocaleString()}</span>
         </div>
-        <div className="hud-block hud-right">
-          <span className="hud-label">{t('hud.descent')}</span>
-          <span className="hud-value dim">{t('hud.shots', { count: until })}</span>
-        </div>
         <div className="hud-actions">
           <button
             type="button"
@@ -49,7 +44,7 @@ export function Hud({ view, muted, onToggleMute, onOpenMenu }: Props) {
             aria-pressed={muted}
             title={muted ? t('hud.unmute') : t('hud.mute')}
           >
-            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M11 5L6 9H2v6h4l5 4V5z" />
               {muted ? (
                 <>
@@ -71,7 +66,7 @@ export function Hud({ view, muted, onToggleMute, onOpenMenu }: Props) {
             aria-label={t('hud.openMenu')}
             title={t('hud.menu')}
           >
-            <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="4" y1="7" x2="20" y2="7" />
               <line x1="4" y1="12" x2="20" y2="12" />
               <line x1="4" y1="17" x2="20" y2="17" />
