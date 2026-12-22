@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../state/i18n';
+import { HomeLink } from './HomeLink';
 import { LangSwitch } from './LangSwitch';
 
 interface Props {
@@ -44,6 +45,8 @@ export function Title({ best, hasSession, onContinue, onNewGame, onHelp }: Props
 
   return (
     <div className="title">
+      <HomeLink className="title-home" />
+
       <div className="title-mark" aria-hidden="true">
         <svg className="title-hex" viewBox="0 0 120 110">
           <polygon

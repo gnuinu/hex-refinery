@@ -695,6 +695,18 @@ body {
   animation: fade-in 220ms ease-out;
 }
 
+.title-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
 .title-mark {
   position: relative;
   width: 112px;
