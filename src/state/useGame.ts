@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COLORS } from '../config/theme';
 import { cellCenter } from '../domain/hex';
-import { applyShot, createGame, swapAmmo } from '../domain/resolve';
+import { applyShot, createGame, fillIfEmpty, swapAmmo } from '../domain/resolve';
 import type { GameState, ItemKind, Phase, Point, Status, Tile } from '../domain/types';
 import { createFx } from './fx';
 import { t, type MessageKey } from './i18n';
@@ -73,7 +73,7 @@ export interface View {
 }
 
 /** 단계별 체류 시간(ms). 짧게 유지해야 연사가 답답하지 않다. */
-const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 150, allClear: 420, descend: 185 };
+const T = { attach: 45, clear: 185, settle: 40, item: 210, drop: 150, allClear: 420, refill: 600, descend: 185 };
 
 /** 탄속(px/ms)과 최소 비행 시간. 가까운 표적도 순간이동처럼 보이지 않게 한다. */
 const SPEED = 2.6;
@@ -159,9 +159,14 @@ function pointAt(path: Point[], lens: number[], dist: number): Point {
   return path[path.length - 1];
 }
 
+function restoreSession(): GameState | null {
+  const saved = loadSession();
+  return saved && fillIfEmpty(saved);
+}
+
 export function useGame() {
   /** 저장된 판이 있으면 시작 화면에 '이어하기'를 띄운다. */
-  const restored = useRef<GameState | null>(loadSession());
+  const restored = useRef<GameState | null>(restoreSession());
   const initial = useRef<GameState>(
     restored.current ?? createGame(Date.now() >>> 0, loadBest()),
   );
@@ -351,6 +356,14 @@ export function useGame() {
               banner: t('banner.allClear'),
             });
             await sleep(T.allClear);
+            break;
+
+          // 새 판을 깔 때와 같은 연출. 마지막 구슬이 자리 잡을 때까지 기다린다.
+          case 'refill':
+            playDescend();
+            tiles = ph.added;
+            patch({ tiles, fresh: EMPTY, intro: true });
+            await sleep(T.refill);
             break;
 
           case 'descend':

@@ -2,6 +2,7 @@ import {
   DEATH_ROW,
   INITIAL_ROWS,
   MIN_MATCH,
+  REFILL_ROWS,
   SHOTS_PER_DESCENT,
 } from '../config/balance';
 import { buildOccupancy, maxRow } from './board';
@@ -14,17 +15,27 @@ import { clearScore, comboMultiplier, dropScore, itemScore } from './score';
 import { traceShot } from './trajectory';
 import type { GameState, Phase, ShotResult, Tile } from './types';
 
-export function createGame(seed: number, best = 0): GameState {
-  let rng = seed | 0;
-  let id = 1;
+/** 빈 보드에 깔 구슬. 새 판을 시작할 때와 올클리어 뒤에 쓴다. */
+function makeBoard(
+  rows: number,
+  parity: 0 | 1,
+  startId: number,
+  rngState: number,
+): [tiles: Tile[], nextId: number, nextRng: number] {
   let tiles: Tile[] = [];
-
-  for (let r = 0; r < INITIAL_ROWS; r++) {
-    const [row, nextId, nextRng] = makeRow(r, 0, id, rng);
+  let id = startId;
+  let rng = rngState;
+  for (let r = 0; r < rows; r++) {
+    const [row, nextId, nextRng] = makeRow(r, parity, id, rng);
     tiles = tiles.concat(row);
     id = nextId;
     rng = nextRng;
   }
+  return [tiles, id, rng];
+}
+
+export function createGame(seed: number, best = 0): GameState {
+  const [tiles, id, rng] = makeBoard(INITIAL_ROWS, 0, 1, seed | 0);
 
   const [current, r1] = pickAmmo(tiles, rng);
   const [next, r2] = pickAmmo(tiles, r1);
@@ -42,6 +53,18 @@ export function createGame(seed: number, best = 0): GameState {
     status: 'playing',
     rngState: r2,
   };
+}
+
+/**
+ * 빈 보드로 저장된 판을 이어할 때 새 줄을 깐다.
+ * 올클리어 뒤에 바로 채우지 않던 예전 버전의 저장본에만 해당한다.
+ */
+export function fillIfEmpty(state: GameState): GameState {
+  if (state.status !== 'playing' || state.tiles.length > 0) return state;
+  const [tiles, nextId, rng] = makeBoard(REFILL_ROWS, state.rowParity, state.nextId, state.rngState);
+  const [current, r1] = pickAmmo(tiles, rng);
+  const [next, r2] = pickAmmo(tiles, r1);
+  return { ...state, tiles, nextId, current, next, rngState: r2 };
 }
 
 /** 현재 탄과 다음 탄을 교체한다. 순수 함수. */
@@ -92,6 +115,9 @@ export function applyShot(state: GameState, angle: number): ShotResult {
   /** 이번 발로 하나라도 지웠는가. 못 지우면 콤보가 끊긴다. */
   let cleared = false;
   let combo = state.combo;
+  let rng = state.rngState;
+  /** 이번 발로 보드를 비워 새 줄을 깔았는가. */
+  let refilled = false;
 
   const trace = traceShot(tiles, parity, angle);
 
@@ -166,8 +192,12 @@ export function applyShot(state: GameState, angle: number): ShotResult {
       }
 
       // 5) 올클리어 — 보드의 모든 타일을 비웠다.
+      // 다음 하강까지 빈 판에 헛발을 쏘게 두지 않고 새 줄을 바로 깐다.
       if (tiles.length === 0) {
         phases.push({ kind: 'allclear' });
+        [tiles, nextId, rng] = makeBoard(REFILL_ROWS, parity, nextId, rng);
+        refilled = true;
+        phases.push({ kind: 'refill', added: tiles });
       }
     }
   }
@@ -175,8 +205,7 @@ export function applyShot(state: GameState, angle: number): ShotResult {
   // 헛친 발은 콤보를 끊는다.
   if (!cleared) combo = 0;
 
-  // 5) 탄약 교대
-  let rng = state.rngState;
+  // 6) 탄약 교대
   let nextCurrent = state.next;
   if (tiles.length > 0 && !tiles.some((t) => t.color === nextCurrent)) {
     [nextCurrent, rng] = pickAmmo(tiles, rng);
@@ -196,14 +225,14 @@ export function applyShot(state: GameState, angle: number): ShotResult {
     rngState: nextRng,
   };
 
-  // 6) 천장 하강
-  if (out.shotsFired % SHOTS_PER_DESCENT === 0) {
+  // 7) 천장 하강. 방금 새로 깔았으면 이번 하강은 건너뛴다.
+  if (!refilled && out.shotsFired % SHOTS_PER_DESCENT === 0) {
     const d = descend(out);
     out = d.state;
     phases.push(d.phase);
   }
 
-  // 7) 게임 오버
+  // 8) 게임 오버
   if (maxRow(out.tiles) >= DEATH_ROW) {
     out = { ...out, status: 'over' };
     phases.push({ kind: 'gameover' });

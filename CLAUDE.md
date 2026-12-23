@@ -38,7 +38,7 @@ npx vite build --config vite.single.config.ts   # 단일 HTML 빌드
 새 규칙을 추가할 때 컴포넌트 안에 로직을 쓰지 말고 domain에 함수로 넣는다.
 
 **2. `applyShot(state, angle)` 는 최종 상태와 Phase 로그를 함께 돌려준다.**
-`{ state, phases }` 형태이고, `phases`는 `travel → attach → clear → item* → drop → descend → gameover`
+`{ state, phases }` 형태이고, `phases`는 `travel → attach → clear → item* → drop → allclear → refill → descend → gameover`
 순서의 이벤트 배열이다. `item`은 연쇄가 이어지는 만큼 여러 번 들어간다. UI(`src/state/useGame.ts`)는 이걸 시간축으로 재생만 한다.
 새 규칙을 넣으면 **Phase 종류도 같이 추가**해야 애니메이션이 따라온다.
 Phase를 거치지 않고 상태를 직접 바꾸면 화면이 순간이동한다.
@@ -114,7 +114,8 @@ SVG는 뷰포트 비율이 뷰박스와 다르면 그림을 가운데 정렬하�
 ## 현재 밸런스 상태
 
 6색 · 3발마다 하강 · 사망선 10행 · 아이템 4.5% · 색 뭉침 2~3개.
-탐욕 봇 시뮬레이션(400발 상한) 12판 평균 210발, 5판이 상한까지 생존.
+올클리어하면 새 줄 2개가 바로 깔린다(`REFILL_ROWS`). 3줄부터는 다 비운 쪽이 손해가 될 만큼 어려워진다.
+탐욕 봇 시뮬레이션(400발 상한) 60판 평균 227발, 25판이 상한까지 생존.
 봇은 1수만 보는 탐욕이라 사람이 더 오래 버틴다. 손으로 플레이해본 뒤에 미세조정하는 것이 맞다.
 
 ## 다음 작업 후보

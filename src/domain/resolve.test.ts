@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEATH_ROW, SHOTS_PER_DESCENT } from '../config/balance';
-import { applyShot, createGame, swapAmmo } from './resolve';
+import { DEATH_ROW, REFILL_ROWS, SHOTS_PER_DESCENT } from '../config/balance';
+import { applyShot, createGame, fillIfEmpty, swapAmmo } from './resolve';
 import type { GameState, Tile } from './types';
 
 function makeState(overrides: Partial<GameState> = {}): GameState {
@@ -91,14 +91,38 @@ describe('resolve applyShot', () => {
     expect(state.shotsFired).toBe(SHOTS_PER_DESCENT);
   });
 
-  it('보드의 모든 타일을 비우면 allclear phase가 발생한다', () => {
+  it('보드의 모든 타일을 비우면 allclear 뒤에 새 줄이 바로 깔린다', () => {
     const tiles: Tile[] = [{ id: 1, color: 1, r: 0, c: 4 }];
     const s = makeState({ tiles, current: 1, next: 1 });
     const { state, phases } = applyShot(s, Math.PI / 2);
 
-    expect(phases.some((p) => p.kind === 'allclear')).toBe(true);
-    expect(state.tiles).toHaveLength(0);
+    const kinds = phases.map((p) => p.kind);
+    expect(kinds.slice(-2)).toEqual(['allclear', 'refill']);
+    expect(new Set(state.tiles.map((t) => t.r)).size).toBe(REFILL_ROWS);
+    expect(new Set(state.tiles.map((t) => t.id)).size).toBe(state.tiles.length);
+    expect(state.tiles.some((t) => t.color === state.current)).toBe(true);
+    expect(state.tiles.some((t) => t.color === state.next)).toBe(true);
     expect(state.status).toBe('playing');
+  });
+
+  it('새 줄이 깔린 발에는 천장이 또 내려오지 않는다', () => {
+    const tiles: Tile[] = [{ id: 1, color: 1, r: 0, c: 4 }];
+    const s = makeState({ tiles, current: 1, next: 1, shotsFired: SHOTS_PER_DESCENT - 1 });
+    const { state, phases } = applyShot(s, Math.PI / 2);
+
+    expect(phases.some((p) => p.kind === 'refill')).toBe(true);
+    expect(phases.some((p) => p.kind === 'descend')).toBe(false);
+    expect(state.rowParity).toBe(0);
+  });
+
+  it('빈 보드로 저장된 판은 이어할 때 새 줄을 깐다', () => {
+    const filled = fillIfEmpty(makeState({ score: 900, rowParity: 1 }));
+    expect(new Set(filled.tiles.map((t) => t.r)).size).toBe(REFILL_ROWS);
+    expect(filled.score).toBe(900);
+    expect(filled.rowParity).toBe(1);
+
+    const running = createGame(7);
+    expect(fillIfEmpty(running)).toBe(running);
   });
 
   it('DEATH_ROW 이상에 타일이 남으면 gameover 상태가 된다', () => {

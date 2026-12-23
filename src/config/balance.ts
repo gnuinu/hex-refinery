@@ -65,6 +65,11 @@ export const COMBO_SHOW_FROM = 2;
 /** 시작 시 채워둘 행 수. */
 export const INITIAL_ROWS = 5;
 
+/**
+ * 올클리어 뒤에 바로 까는 행 수. 시작할 때만큼 깔면 다 비운 것이 손해가 된다.
+ */
+export const REFILL_ROWS = 2;
+
 /** 몇 발마다 천장이 한 줄 내려오는가. */
 export const SHOTS_PER_DESCENT = 3;
 

@@ -78,6 +78,8 @@ export type Phase =
     }
   | { kind: 'drop'; ids: number[]; gained: number }
   | { kind: 'allclear' }
+  /** 올클리어 뒤 빈 보드에 새로 깔린 줄들. */
+  | { kind: 'refill'; added: Tile[] }
   | { kind: 'descend'; added: Tile[] }
   | { kind: 'gameover' }
   | { kind: 'miss' };
