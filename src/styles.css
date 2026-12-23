@@ -23,8 +23,13 @@ body,
   margin: 0;
 }
 
+/* 아이폰 사파리는 화면 위아래 띠를 문서 바탕색으로 칠한다. 없으면 흰 띠가 뜬다. */
+html {
+  background: var(--bg);
+}
+
 body {
-  background: radial-gradient(circle at 50% 0%, #12232b 0%, var(--bg) 58%);
+  background: radial-gradient(circle at 50% 0%, #12232b 0%, var(--bg) 58%) var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
   overscroll-behavior: none;
